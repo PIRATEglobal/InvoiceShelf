@@ -6,6 +6,7 @@ window.InvoiceShelf.booting((_app, router, api) => {
     notice: '',
     error: '',
     filter: 'all',
+    showDates: false,
     page: 1,
     account: null,
     name: '',
@@ -17,6 +18,7 @@ window.InvoiceShelf.booting((_app, router, api) => {
     to: '',
     selected: null,
     invoice: null,
+    invoiceQuery: '',
     receipt: null,
     reason: '',
     distinct: false,
@@ -26,10 +28,10 @@ window.InvoiceShelf.booting((_app, router, api) => {
   })
   const stateLabels = {
     linked: 'Beleg verknüpft',
-    booked: 'Gebucht',
+    booked: 'Zahlung erfasst',
     open: 'Zu prüfen',
     possible: 'Dublette prüfen',
-    ignored: 'Ausgenommen',
+    ignored: 'Ausgeschlossen',
     held: 'Gesperrt',
   }
   const columns = {
@@ -54,17 +56,46 @@ window.InvoiceShelf.booting((_app, router, api) => {
         stateLabels,
         columns,
         tabs: {
-          all: 'Alle',
           in: 'Eingänge',
           out: 'Ausgänge',
-          open: 'Zu prüfen',
+
           linked: 'Mit Beleg',
-          booked: 'Gebucht',
+          booked: 'Zahlung erfasst',
           held: 'Gesperrt',
-          ignored: 'Ausgenommen',
+          ignored: 'Ausgeschlossen',
         },
       }),
       computed: {
+        accountName() {
+          return this.data?.accounts.find((a) => a.id === this.account)?.name
+        },
+        pending() {
+          return (
+            Number(this.data.counts.open || 0) +
+            Number(this.data.counts.possible || 0)
+          )
+        },
+        invoiceResults() {
+          const term = this.invoiceQuery.trim().toLocaleLowerCase('de')
+          const list = this.data.choices
+          const matches = []
+          const suggested = list.find((c) => c.id === this.selected.suggestion)
+          if (suggested && !term) matches.push(suggested)
+          for (const c of list) {
+            if (!term && c === suggested) continue
+            if (
+              !term ||
+              [c.number, c.customer].some((v) =>
+                String(v || '')
+                  .toLocaleLowerCase('de')
+                  .includes(term),
+              )
+            )
+              matches.push(c)
+            if (matches.length > 50) break
+          }
+          return matches
+        },
         choice() {
           return this.data?.choices.find((c) => c.id === this.invoice)
         },
@@ -132,6 +163,19 @@ window.InvoiceShelf.booting((_app, router, api) => {
             maximumFractionDigits: 2,
           }).format(c / 100)
         },
+        signed(row) {
+          return (
+            (row.cents > 0 ? '+' : '') + this.money(row.cents, row.currency)
+          )
+        },
+        closeDetails() {
+          if (this.busy) return
+          const id = this.selected.id
+          this.selected = null
+          this.$nextTick(() =>
+            this.$el.querySelector('[data-entry="' + id + '"]')?.focus(),
+          )
+        },
         date(d) {
           return d.split('-').reverse().join('.')
         },
@@ -161,11 +205,12 @@ window.InvoiceShelf.booting((_app, router, api) => {
             await work(call, ensure)
           } catch (e) {
             if (epoch === this.epoch)
-              this.error =
-                Object.values(e.response?.data?.errors || {}).flat()[0] ||
-                e.response?.data?.message ||
-                e.message ||
-                'Anfrage fehlgeschlagen.'
+              this.error = this.notice
+                ? 'Gespeichert. Die Liste konnte nicht aktualisiert werden.'
+                : Object.values(e.response?.data?.errors || {}).flat()[0] ||
+                  e.response?.data?.message ||
+                  e.message ||
+                  'Anfrage fehlgeschlagen.'
           } finally {
             if (epoch === this.epoch) this.busy = false
           }
@@ -181,6 +226,7 @@ window.InvoiceShelf.booting((_app, router, api) => {
           if (String(data.companyId) !== this.company)
             throw Error('Falscher Firmenkontext')
           this.data = data
+          this.page = data.page || this.page
           this.account = data.a
           this.selected = null
           this.preview = null
@@ -272,6 +318,7 @@ window.InvoiceShelf.booting((_app, router, api) => {
               ...this.form,
               review: this.preview.review,
             })
+            this.data = this.form = this.preview = null
             this.notice = r.replay
               ? 'Schon vorhanden.'
               : r.added + ' Umsätze übernommen. Keine Zahlungen gebucht.'
@@ -287,9 +334,10 @@ window.InvoiceShelf.booting((_app, router, api) => {
           this.distinct = false
           this.ai = null
           this.aiDone = false
-          this.invoice = row.suggestion
-          this.receipt =
-            row.document || row.docs.find((d) => d.exact)?.key || null
+          this.invoiceQuery = ''
+          this.invoice = row.suggestion ?? null
+          this.receipt = row.document || null
+          this.$nextTick(() => this.$refs.detailTitle?.focus())
         },
         endpoint() {
           return '/' + this.account + '/entries/' + this.selected.id
@@ -325,11 +373,24 @@ window.InvoiceShelf.booting((_app, router, api) => {
               return
             Object.assign(payload, { invoice: c.id, revision: c.revision })
           }
+          if (
+            action === 'ignore' &&
+            !window.confirm(
+              'Diesen Umsatz dauerhaft vom Abgleich ausschließen? Er bleibt unter „Ausgeschlossen“ sichtbar.',
+            )
+          )
+            return
+          if (action === 'unlink') payload.document = this.selected.document
           if (action === 'link') payload.document = this.receipt
           this.run(async (call) => {
             await call(this.endpoint(), payload)
-            this.notice = 'Entscheidung gespeichert.'
-            this.page = 1
+            this.data = this.selected = null
+            this.notice = {
+              book: 'Zahlung erfasst.',
+              link: 'Beleg verknüpft.',
+              unlink: 'Zuordnung gelöst.',
+              ignore: 'Umsatz ausgeschlossen.',
+            }[action]
             await this.list(call)
           })
         },

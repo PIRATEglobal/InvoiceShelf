@@ -1,7 +1,7 @@
 (() => {
 const Vue = window.__invoiceshelf_vue
-const css = ".br {\n  --line: #dce3ed;\n  --muted: #52647a;\n  --card: white;\n  --accent: #1854bd;\n  --tint: #edf5ff;\n  --green: #107655;\n  color: #17283f;\n  margin: auto;\n  max-width: 1220px;\n  padding: clamp(12px, 3vw, 40px);\n  font: 14px/1.55 system-ui;\n  overflow-wrap: anywhere;\n}\n.dark .br {\n  --line: #394960;\n  --muted: #bdcadd;\n  --card: #172233;\n  --accent: #9dc6ff;\n  --tint: #233857;\n  --green: #61d6ac;\n  color: #eef3ff;\n}\n.br * {\n  box-sizing: border-box;\n}\n.br fieldset {\n  margin: 0;\n  padding: 0;\n  min-width: 0;\n  border: none;\n}\n.br :is(header, .bar, nav) {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  flex-wrap: wrap;\n}\n.br header {\n  justify-content: space-between;\n  margin-bottom: 18px;\n}\n.br :is(p, h1, h2) {\n  margin: 0;\n}\n.br h1 {\n  font-size: 29px;\n  font-weight: 650;\n  letter-spacing: -0.7px;\n}\n.br h2 {\n  font-size: 18px;\n  font-weight: 600;\n}\n.br :is(small, p) {\n  color: var(--muted);\n  display: block;\n}\n.br small {\n  font-size: 13px;\n  margin-top: 3px;\n}\n.br :is(button, input:not([type='checkbox']), select) {\n  max-width: 100%;\n  font: inherit;\n  background: var(--card);\n  border: 1px solid var(--line);\n  border-radius: 8px;\n  color: inherit;\n  padding: 8px 12px;\n}\n.br :is(summary, button) {\n  font-weight: 550;\n  cursor: pointer;\n}\n.br :is(button:hover, a, summary) {\n  color: var(--accent);\n}\n.br button.primary {\n  background: #1854bd;\n  border-color: transparent;\n  color: white;\n}\n.br :disabled:not(fieldset) {\n  opacity: 0.52;\n  cursor: default;\n}\n.br nav {\n  gap: 4px;\n  margin: 12px 0;\n}\n.br nav button {\n  border: 0;\n  background: transparent;\n  color: var(--muted);\n}\n.br nav [aria-pressed='true'],\n.br tr.active {\n  background: var(--tint);\n  color: var(--accent);\n}\n.br .panel {\n  border: 1px solid var(--line);\n  background: var(--card);\n  border-radius: 12px;\n  margin: 16px 0;\n  padding: 20px;\n  display: grid;\n  grid-template-columns: minmax(0, 1fr);\n  gap: 14px;\n}\n.br .scroll {\n  overflow: auto;\n}\n.br .scroll.panel {\n  display: block;\n  padding: 0;\n}\n.br .scroll > p {\n  padding: 24px;\n}\n.br table {\n  width: 100%;\n  border-collapse: collapse;\n  text-align: left;\n  font: inherit;\n  font-variant-numeric: tabular-nums;\n}\n.br :is(td, th) {\n  padding: 15px 16px;\n  vertical-align: middle;\n  white-space: nowrap;\n}\n.br td {\n  border-top: 1px solid var(--line);\n}\n.br :is(td, th):nth-child(2) {\n  min-width: 195px;\n  white-space: normal;\n}\n.br td:nth-child(4) {\n  min-width: 155px;\n  white-space: normal;\n}\n.br td:nth-child(3) {\n  font-weight: 600;\n  text-align: right;\n}\n.br th {\n  font-weight: 550;\n  color: var(--muted);\n  font-size: 13px;\n}\n.br th:nth-child(3) {\n  text-align: right;\n}\n.br :is(.credit, .linked, .booked, .good) {\n  color: var(--green);\n}\n.br :is(.possible, .warn) {\n  color: #ae520c;\n}\n.dark .br :is(.possible, .warn) {\n  color: #ffbf78;\n}\n.br :is(.warn, .good) {\n  padding: 12px;\n  background: var(--tint);\n  border-radius: 8px;\n  margin-bottom: 8px;\n}\n.br .mapping {\n  display: grid;\n  grid-template-columns: repeat(auto-fit, minmax(min(205px, 100%), 1fr));\n  gap: 14px;\n}\n.br label select {\n  display: block;\n  margin-top: 5px;\n  width: 100%;\n}\n@media (max-width: 680px) {\n  .br .panel.scroll table,\n  .br .panel.scroll tbody {\n    display: block;\n  }\n  .br .panel.scroll thead {\n    position: absolute;\n    clip-path: inset(100%);\n  }\n  .br .panel.scroll tr {\n    display: grid;\n    grid-template-columns: minmax(0, 1fr) auto;\n    padding: 14px;\n    gap: 7px;\n    border-top: 1px solid var(--line);\n  }\n  .br .panel.scroll td {\n    border: 0;\n    min-width: 0;\n    padding: 0;\n    white-space: normal;\n  }\n  .br .panel.scroll td:nth-child(2) {\n    grid-column: 1/-1;\n  }\n  .br .panel.scroll td:nth-child(3) {\n    grid-area: 1/2;\n  }\n}\n"
-const renderPage = (()=>{ const { createElementVNode: _createElementVNode, renderList: _renderList, Fragment: _Fragment, openBlock: _openBlock, createElementBlock: _createElementBlock, toDisplayString: _toDisplayString, vModelSelect: _vModelSelect, withDirectives: _withDirectives, createCommentVNode: _createCommentVNode, createTextVNode: _createTextVNode, vModelText: _vModelText, withModifiers: _withModifiers, vModelCheckbox: _vModelCheckbox, normalizeClass: _normalizeClass } = Vue
+const css = ".br {\n  --line: #dce3ed;\n  --muted: #52647a;\n  --card: white;\n  --accent: #1854bd;\n  --tint: #edf5ff;\n  --green: #107655;\n  color: #17283f;\n  margin: auto;\n  max-width: 1220px;\n  padding: clamp(12px, 3vw, 40px);\n  font: 14px/1.55 system-ui;\n  overflow-wrap: anywhere;\n}\n.dark .br {\n  --line: #394960;\n  --muted: #bdcadd;\n  --card: #172233;\n  --accent: #9dc6ff;\n  --tint: #233857;\n  --green: #61d6ac;\n  color: #eef3ff;\n}\n.br * {\n  box-sizing: border-box;\n}\n.br fieldset {\n  margin: 0;\n  padding: 0;\n  min-width: 0;\n  border: none;\n}\n.br :is(header, .bar, nav) {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  flex-wrap: wrap;\n}\n.br header {\n  justify-content: space-between;\n  margin-bottom: 18px;\n}\n.br :is(p, h1, h2) {\n  margin: 0;\n}\n.br h1 {\n  font-size: 29px;\n  font-weight: 650;\n  letter-spacing: -0.7px;\n}\n.br h2 {\n  font-size: 18px;\n  font-weight: 600;\n}\n.br :is(small, p) {\n  color: var(--muted);\n  display: block;\n}\n.br small {\n  font-size: 13px;\n  margin-top: 3px;\n}\n.br :is(button, input:not([type='checkbox']), select) {\n  max-width: 100%;\n  font: inherit;\n  background: var(--card);\n  border: 1px solid var(--line);\n  border-radius: 8px;\n  color: inherit;\n  padding: 8px 12px;\n}\n.br :is(summary, button) {\n  font-weight: 550;\n  cursor: pointer;\n}\n.br :is(button:hover, a, summary) {\n  color: var(--accent);\n}\n.br button.primary {\n  background: #1854bd;\n  border-color: transparent;\n  color: white;\n}\n.br :disabled:not(fieldset) {\n  opacity: 0.52;\n  cursor: default;\n}\n.br nav {\n  gap: 4px;\n  margin: 12px 0;\n}\n.br nav button {\n  border: 0;\n  background: transparent;\n  color: var(--muted);\n}\n.br nav [aria-pressed='true'],\n.br tr.active {\n  background: var(--tint);\n  color: var(--accent);\n}\n.br .panel {\n  border: 1px solid var(--line);\n  background: var(--card);\n  border-radius: 12px;\n  margin: 16px 0;\n  padding: 20px;\n  display: grid;\n  grid-template-columns: minmax(0, 1fr);\n  gap: 14px;\n}\n.br .scroll {\n  overflow: auto;\n}\n.br .scroll.panel {\n  display: block;\n  padding: 0;\n}\n.br .scroll > p {\n  padding: 24px;\n}\n.br table {\n  width: 100%;\n  border-collapse: collapse;\n  text-align: left;\n  font: inherit;\n  font-variant-numeric: tabular-nums;\n}\n.br :is(td, th) {\n  padding: 15px 16px;\n  vertical-align: middle;\n  white-space: nowrap;\n}\n.br td {\n  border-top: 1px solid var(--line);\n}\n.br :is(td, th):nth-child(2) {\n  min-width: 195px;\n  white-space: normal;\n}\n.br td:nth-child(4) {\n  min-width: 155px;\n  white-space: normal;\n}\n.br td:nth-child(3) {\n  font-weight: 600;\n  text-align: right;\n}\n.br th {\n  font-weight: 550;\n  color: var(--muted);\n  font-size: 13px;\n}\n.br th:nth-child(3) {\n  text-align: right;\n}\n.br :is(.credit, .linked, .booked, .good) {\n  color: var(--green);\n}\n.br :is(.possible, .warn) {\n  color: #984406;\n}\n.dark .br :is(.possible, .warn) {\n  color: #ffbf78;\n}\n.br :is(.warn, .good) {\n  padding: 12px;\n  background: var(--tint);\n  border-radius: 8px;\n  margin-bottom: 8px;\n}\n.br .mapping {\n  display: grid;\n  grid-template-columns: repeat(auto-fit, minmax(min(205px, 100%), 1fr));\n  gap: 14px;\n}\n.br label select {\n  display: block;\n  margin-top: 5px;\n  width: 100%;\n}\n@media (max-width: 680px) {\n  .br .panel.scroll table,\n  .br .panel.scroll tbody {\n    display: block;\n  }\n  .br .panel.scroll thead {\n    position: absolute;\n    clip-path: inset(100%);\n  }\n  .br .panel.scroll tr {\n    display: grid;\n    grid-template-columns: minmax(0, 1fr) auto;\n    padding: 14px;\n    gap: 7px;\n    border-top: 1px solid var(--line);\n  }\n  .br .panel.scroll td {\n    border: 0;\n    min-width: 0;\n    padding: 0;\n    white-space: normal;\n  }\n  .br .panel.scroll td:nth-child(2) {\n    grid-column: 1/-1;\n  }\n  .br .panel.scroll td:nth-child(3) {\n    grid-area: 1/2;\n  }\n}\n.br {\n  font-family: inherit;\n  --accent: var(--kontor-accent, #5042ce);\n  --tint: #f0efff;\n}\n.br :is(button, input:not([type='checkbox']), select) {\n  min-height: 44px;\n}\n.br :is(button, select, input, summary, h2):focus-visible {\n  outline: 3px solid var(--kontor-focus, var(--accent));\n  outline-offset: 3px;\n}\n.br h2 {\n  scroll-margin: 100px;\n}\n.br .decision {\n  border-left: 4px solid var(--accent);\n}\n.br .decision header {\n  margin: 0;\n}\n.br .stamp {\n  margin-left: auto;\n}\n.br nav {\n  gap: 8px;\n  margin: 26px 0 12px;\n}\n.br nav button {\n  border-color: transparent;\n  background: transparent;\n}\n.br nav button[aria-pressed='true'] {\n  color: var(--accent);\n  background: var(--tint);\n  font-weight: 650;\n}\n.br button.primary {\n  background: var(--kontor-accent, #5042ce);\n}\n.br button:not(:disabled):hover {\n  box-shadow: inset 0 0 0 1px var(--accent);\n}\n.br button.primary:hover {\n  background: #4033b0;\n  color: white;\n}\n.br td span {\n  font-weight: 600;\n}\n.br td .open {\n  color: var(--accent);\n}\n.br td .held,\n.br td .ignored {\n  color: var(--muted);\n}\n.br .scroll.panel td:nth-child(4) {\n  max-width: 250px;\n}\n.br .scroll.panel td:nth-child(2) {\n  max-width: 400px;\n}\n.br td:last-child {\n  text-align: right;\n}\n.br :is(input, select, button, .bar, header > *) {\n  min-width: 0;\n  max-width: 100%;\n}\n.br .scroll:not(.panel) td:nth-child(3) {\n  white-space: normal;\n  min-width: 170px;\n  text-align: left;\n  overflow-wrap: anywhere;\n}\n.br .scroll:not(.panel) td:nth-child(5) {\n  white-space: normal;\n  min-width: 160px;\n  text-align: left;\n}\n.br .scroll:not(.panel) td:nth-child(2) {\n  min-width: 105px;\n}\n@media (max-width: 680px) {\n  .br .stamp {\n    margin: 0;\n    width: 100%;\n  }\n  .br nav {\n    gap: 3px;\n  }\n  .br nav button {\n    padding-inline: 7px;\n  }\n  .br .scroll.panel td:nth-child(3) {\n    max-width: 155px;\n  }\n  .br .scroll.panel td:nth-child(2) {\n    max-width: 100%;\n  }\n  .br header .bar {\n    width: 100%;\n  }\n  .br header select {\n    width: 100%;\n  }\n  .br .decision {\n    padding: 14px;\n  }\n}\n"
+const renderPage = (()=>{ const { createElementVNode: _createElementVNode, renderList: _renderList, Fragment: _Fragment, openBlock: _openBlock, createElementBlock: _createElementBlock, toDisplayString: _toDisplayString, vModelSelect: _vModelSelect, withDirectives: _withDirectives, createCommentVNode: _createCommentVNode, createTextVNode: _createTextVNode, vModelText: _vModelText, withModifiers: _withModifiers, vModelCheckbox: _vModelCheckbox, withKeys: _withKeys, normalizeClass: _normalizeClass } = Vue
 
 return function render(_ctx, _cache) {
   return (_openBlock(), _createElementBlock("main", {
@@ -11,7 +11,7 @@ return function render(_ctx, _cache) {
     _createElementVNode("header", null, [
       _createElementVNode("div", null, [
         _createElementVNode("h1", null, "Banking"),
-        _createElementVNode("p", null, "Umsätze und Belege abgleichen")
+        _createElementVNode("p", null, "Eingänge Rechnungen zuordnen und Ausgänge mit Belegen verknüpfen.")
       ]),
       (_ctx.data)
         ? (_openBlock(), _createElementBlock("div", {
@@ -24,7 +24,7 @@ return function render(_ctx, _cache) {
                   "aria-label": "Bankkonto",
                   "onUpdate:modelValue": $event => ((_ctx.account) = $event),
                   onChange: $event => (_ctx.change()),
-                  disabled: _ctx.busy
+                  disabled: _ctx.busy||!!_ctx.form
                 }, [
                   (_openBlock(true), _createElementBlock(_Fragment, null, _renderList(_ctx.data.accounts, (a) => {
                     return (_openBlock(), _createElementBlock("option", {
@@ -35,15 +35,23 @@ return function render(_ctx, _cache) {
                   [_vModelSelect, _ctx.account]
                 ])
               : _createCommentVNode("v-if", true),
-            (_ctx.data.rights.import && _ctx.account)
+            (_ctx.data.rights.import && _ctx.account && !_ctx.form)
               ? (_openBlock(), _createElementBlock("button", {
                   key: 1,
                   onClick: $event => (_ctx.adding=!_ctx.adding),
                   disabled: _ctx.busy
-                }, "+ Konto", 8 /* PROPS */, ["onClick", "disabled"]))
+                }, _toDisplayString(_ctx.adding?'Abbrechen':'+ Konto'), 9 /* TEXT, PROPS */, ["onClick", "disabled"]))
               : _createCommentVNode("v-if", true),
-            (_ctx.data.rights.import && _ctx.account)
+            (_ctx.data.rights.import && _ctx.account && !_ctx.form)
               ? (_openBlock(), _createElementBlock(_Fragment, { key: 2 }, [
+                  (_ctx.data.rights.qonto)
+                    ? (_openBlock(), _createElementBlock("button", {
+                        key: 0,
+                        "aria-expanded": _ctx.showDates,
+                        disabled: _ctx.busy,
+                        onClick: $event => (_ctx.showDates=!_ctx.showDates)
+                      }, _toDisplayString(_ctx.showDates?'Zeitraum schließen':'Qonto abrufen'), 9 /* TEXT, PROPS */, ["aria-expanded", "disabled", "onClick"]))
+                    : _createCommentVNode("v-if", true),
                   _createElementVNode("input", {
                     type: "file",
                     ref: "picker",
@@ -55,7 +63,7 @@ return function render(_ctx, _cache) {
                     class: "primary",
                     disabled: _ctx.busy,
                     onClick: $event => (_ctx.$refs.picker.click())
-                  }, "CSV / CAMT importieren", 8 /* PROPS */, ["disabled", "onClick"])
+                  }, "Datei importieren", 8 /* PROPS */, ["disabled", "onClick"])
                 ], 64 /* STABLE_FRAGMENT */))
               : _createCommentVNode("v-if", true)
           ]))
@@ -117,10 +125,13 @@ return function render(_ctx, _cache) {
                 ])
               ], 40 /* PROPS, NEED_HYDRATION */, ["onSubmit"]))
             : _createCommentVNode("v-if", true),
-          (_ctx.data.rights.qonto && !_ctx.form)
+          (!_ctx.account&&!_ctx.data.rights.import)
+            ? (_openBlock(), _createElementBlock("p", { key: 1 }, "Es ist kein Konto eingerichtet. Personen mit Importrecht können ein Konto anlegen."))
+            : _createCommentVNode("v-if", true),
+          (_ctx.data.rights.qonto && _ctx.showDates && !_ctx.form)
             ? (_openBlock(), _createElementBlock("form", {
-                key: 1,
-                class: "bar",
+                key: 2,
+                class: "bar panel",
                 onSubmit: _withModifiers(_ctx.qonto, ["prevent"])
               }, [
                 _createElementVNode("label", null, [
@@ -144,17 +155,20 @@ return function render(_ctx, _cache) {
                     [_vModelText, _ctx.to]
                   ])
                 ]),
-                _createElementVNode("button", null, "Qonto abrufen"),
+                _createElementVNode("button", { class: "primary" }, "Vorschau laden"),
                 _createElementVNode("small", null, "Abgeschlossene Umsätze · maximal 31 Tage")
               ], 40 /* PROPS, NEED_HYDRATION */, ["onSubmit"]))
             : _createCommentVNode("v-if", true),
           (_ctx.form)
             ? (_openBlock(), _createElementBlock("section", {
-                key: 2,
+                key: 3,
                 class: "panel"
               }, [
                 _createElementVNode("header", null, [
-                  _createElementVNode("h2", null, _toDisplayString(_ctx.filename), 1 /* TEXT */),
+                  _createElementVNode("h2", null, [
+                    _createTextVNode("Import für " + _toDisplayString(_ctx.accountName), 1 /* TEXT */),
+                    _createElementVNode("small", null, _toDisplayString(_ctx.filename), 1 /* TEXT */)
+                  ]),
                   _createElementVNode("button", {
                     onClick: $event => (_ctx.form=_ctx.preview=null)
                   }, "Abbrechen", 8 /* PROPS */, ["onClick"])
@@ -220,14 +234,14 @@ return function render(_ctx, _cache) {
                         ? (_openBlock(), _createElementBlock("p", { key: 0 }, "Weitere Fehler: " + _toDisplayString(_ctx.preview.errors.length-10), 1 /* TEXT */))
                         : _createCommentVNode("v-if", true),
                       _createElementVNode("header", null, [
-                        _createElementVNode("strong", null, _toDisplayString(_ctx.preview.added) + " neu · " + _toDisplayString(_ctx.preview.rows.filter(r=>r.skip).length) + " übersprungen", 1 /* TEXT */),
+                        _createElementVNode("strong", null, _toDisplayString(_ctx.preview.added) + " neu · " + _toDisplayString(_ctx.preview.rows.filter(r=>r.skip).length) + " übersprungen · " + _toDisplayString(_ctx.preview.rows.filter(r=>r.possible).length) + " mögliche Dubletten · " + _toDisplayString(_ctx.preview.rows.filter(r=>r.document).length) + " Belege", 1 /* TEXT */),
                         _createElementVNode("button", {
                           class: "primary",
                           disabled: !!_ctx.preview.errors.length||!_ctx.preview.added,
                           onClick: _ctx.commit
                         }, "Import bestätigen", 8 /* PROPS */, ["disabled", "onClick"])
                       ]),
-                      _createElementVNode("p", null, "Keine Zahlungsbuchung. Eindeutige Belege werden wie angezeigt verknüpft. Prüfe Vorzeichen und Bankkonto."),
+                      _createElementVNode("p", null, "Beim Import werden die angezeigten Belege verknüpft. Zahlungen müssen Sie separat bestätigen. Prüfen Sie Konto und Vorzeichen."),
                       _createElementVNode("div", { class: "scroll" }, [
                         _createElementVNode("table", null, [
                           _createElementVNode("thead", null, [
@@ -248,8 +262,8 @@ return function render(_ctx, _cache) {
                                   _createTextVNode(_toDisplayString(r.payer), 1 /* TEXT */),
                                   _createElementVNode("small", null, _toDisplayString(r.reference), 1 /* TEXT */)
                                 ]),
-                                _createElementVNode("td", null, _toDisplayString(_ctx.money(r.cents,r.currency)), 1 /* TEXT */),
-                                _createElementVNode("td", null, _toDisplayString(r.skip||(r.possible?'Dublette prüfen':r.document?'Beleg wird verknüpft · '+r.document:r.why)), 1 /* TEXT */)
+                                _createElementVNode("td", null, _toDisplayString(_ctx.signed(r)), 1 /* TEXT */),
+                                _createElementVNode("td", null, _toDisplayString(r.skip||(r.possible?'Dublette prüfen':r.document?'Beleg wird verknüpft · '+r.documentLabel:r.why)), 1 /* TEXT */)
                               ]))
                             }), 256 /* UNKEYED_FRAGMENT */))
                           ])
@@ -275,38 +289,71 @@ return function render(_ctx, _cache) {
                   : _createCommentVNode("v-if", true)
               ]))
             : (_ctx.account)
-              ? (_openBlock(), _createElementBlock(_Fragment, { key: 3 }, [
-                  _createElementVNode("nav", null, [
-                    (_openBlock(true), _createElementBlock(_Fragment, null, _renderList(_ctx.tabs, (label, key) => {
-                      return (_openBlock(), _createElementBlock("button", {
-                        "aria-pressed": _ctx.filter===key,
-                        onClick: $event => (_ctx.change(key))
-                      }, _toDisplayString(label) + " " + _toDisplayString(key==='open'?Number(_ctx.data.counts.open||0)+Number(_ctx.data.counts.possible||0):''), 9 /* TEXT, PROPS */, ["aria-pressed", "onClick"]))
-                    }), 256 /* UNKEYED_FRAGMENT */))
+              ? (_openBlock(), _createElementBlock(_Fragment, { key: 4 }, [
+                  _createElementVNode("nav", { "aria-label": "Umsatzansicht" }, [
+                    _createElementVNode("button", {
+                      "aria-pressed": _ctx.filter==='all',
+                      onClick: $event => (_ctx.change())
+                    }, "Alle Umsätze", 8 /* PROPS */, ["aria-pressed", "onClick"]),
+                    _createElementVNode("button", {
+                      "aria-pressed": _ctx.filter==='open',
+                      onClick: $event => (_ctx.change('open'))
+                    }, "Zu prüfen (" + _toDisplayString(_ctx.pending) + ")", 9 /* TEXT, PROPS */, ["aria-pressed", "onClick"]),
+                    _createElementVNode("select", {
+                      "aria-label": "Weitere Filter",
+                      value: _ctx.tabs[_ctx.filter]?_ctx.filter:'',
+                      onChange: $event => (_ctx.change($event.target.value||'all'))
+                    }, [
+                      _createElementVNode("option", { value: "" }, "Weitere Filter"),
+                      (_openBlock(true), _createElementBlock(_Fragment, null, _renderList(_ctx.tabs, (label, key) => {
+                        return (_openBlock(), _createElementBlock("option", { value: key }, _toDisplayString(label), 9 /* TEXT, PROPS */, ["value"]))
+                      }), 256 /* UNKEYED_FRAGMENT */))
+                    ], 40 /* PROPS, NEED_HYDRATION */, ["value", "onChange"]),
+                    (_ctx.data.history.length)
+                      ? (_openBlock(), _createElementBlock("small", {
+                          key: 0,
+                          class: "stamp"
+                        }, "Letzter Import · " + _toDisplayString(_ctx.data.history[0].source.toUpperCase()) + " · " + _toDisplayString(_ctx.date(_ctx.data.history[0].created_at.slice(0,10))), 1 /* TEXT */))
+                      : _createCommentVNode("v-if", true)
                   ]),
                   (_ctx.selected)
                     ? (_openBlock(), _createElementBlock("section", {
                         key: 0,
-                        class: "panel"
+                        class: "panel decision",
+                        onKeydown: _withKeys(_withModifiers(_ctx.closeDetails, ["stop"]), ["esc"])
                       }, [
                         _createElementVNode("header", null, [
-                          _createElementVNode("h2", null, _toDisplayString(_ctx.selected.payer||'Umsatz') + " · " + _toDisplayString(_ctx.money(_ctx.selected.cents,_ctx.selected.currency)), 1 /* TEXT */),
-                          _createElementVNode("button", {
-                            onClick: $event => (_ctx.selected=null)
-                          }, "Schließen", 8 /* PROPS */, ["onClick"])
+                          _createElementVNode("h2", {
+                            ref: "detailTitle",
+                            tabindex: "-1"
+                          }, _toDisplayString(_ctx.selected.payer||'Umsatz') + " · " + _toDisplayString(_ctx.signed(_ctx.selected)), 513 /* TEXT, NEED_PATCH */),
+                          _createElementVNode("button", { onClick: _ctx.closeDetails }, "Schließen", 8 /* PROPS */, ["onClick"])
                         ]),
-                        _createElementVNode("p", null, _toDisplayString(_ctx.date(_ctx.selected.day)) + " · " + _toDisplayString(_ctx.selected.reference) + " · " + _toDisplayString(_ctx.selected.status) + " · Import #" + _toDisplayString(_ctx.selected.batch) + " · Zeile " + _toDisplayString(_ctx.selected.line), 1 /* TEXT */),
+                        _createElementVNode("p", null, [
+                          _createElementVNode("strong", null, _toDisplayString(_ctx.stateLabels[_ctx.selected.state]), 1 /* TEXT */),
+                          _createTextVNode(" · " + _toDisplayString(_ctx.accountName) + " · " + _toDisplayString(_ctx.date(_ctx.selected.day)) + " · Import #" + _toDisplayString(_ctx.selected.batch) + " · Zeile " + _toDisplayString(_ctx.selected.line), 1 /* TEXT */)
+                        ]),
+                        _createElementVNode("p", null, _toDisplayString(_ctx.selected.reference||'Kein Verwendungszweck'), 1 /* TEXT */),
+                        (_ctx.selected.state==='held')
+                          ? (_openBlock(), _createElementBlock("p", {
+                              key: 0,
+                              class: "warn"
+                            }, _toDisplayString(_ctx.selected.why) + " · Für diesen Umsatz ist kein Abgleich möglich. Prüfen Sie den Originalauszug.", 1 /* TEXT */))
+                          : _createCommentVNode("v-if", true),
+                        (!_ctx.data.rights.book && ['possible','open'].includes(_ctx.selected.state))
+                          ? (_openBlock(), _createElementBlock("p", { key: 1 }, "Für die Zuordnung benötigen Sie das Buchungsrecht."))
+                          : _createCommentVNode("v-if", true),
                         (_ctx.selected.reason)
-                          ? (_openBlock(), _createElementBlock("p", { key: 0 }, _toDisplayString(_ctx.selected.reason), 1 /* TEXT */))
+                          ? (_openBlock(), _createElementBlock("p", { key: 2 }, _toDisplayString(_ctx.selected.reason), 1 /* TEXT */))
                           : _createCommentVNode("v-if", true),
                         (_ctx.selected.state==='possible')
                           ? (_openBlock(), _createElementBlock("p", {
-                              key: 1,
+                              key: 3,
                               class: "warn"
-                            }, "Mögliche Doppelung. Vergleiche Datum, Betrag und Verwendungszweck mit bestehenden Umsätzen."))
+                            }, "Mögliche Doppelung. Vergleichen Sie Datum, Betrag und Verwendungszweck mit bestehenden Umsätzen."))
                           : _createCommentVNode("v-if", true),
-                        (_ctx.selected.state==='possible')
-                          ? (_openBlock(), _createElementBlock("label", { key: 2 }, [
+                        (_ctx.canDecide && _ctx.selected.state==='possible')
+                          ? (_openBlock(), _createElementBlock("label", { key: 4 }, [
                               _withDirectives(_createElementVNode("input", {
                                 type: "checkbox",
                                 "onUpdate:modelValue": $event => ((_ctx.distinct) = $event)
@@ -317,31 +364,52 @@ return function render(_ctx, _cache) {
                             ]))
                           : _createCommentVNode("v-if", true),
                         (_ctx.canDecide && _ctx.selected.cents>0)
-                          ? (_openBlock(), _createElementBlock(_Fragment, { key: 3 }, [
+                          ? (_openBlock(), _createElementBlock(_Fragment, { key: 5 }, [
                               _createElementVNode("p", null, _toDisplayString(_ctx.selected.why), 1 /* TEXT */),
-                              _createElementVNode("label", null, [
-                                _createTextVNode("Rechnung"),
-                                _withDirectives(_createElementVNode("select", {
-                                  "onUpdate:modelValue": $event => ((_ctx.invoice) = $event)
-                                }, [
-                                  _createElementVNode("option", { value: null }, "Rechnung wählen"),
-                                  (_openBlock(true), _createElementBlock(_Fragment, null, _renderList(_ctx.data.choices, (c) => {
-                                    return (_openBlock(), _createElementBlock("option", {
-                                      disabled: c.due<_ctx.selected.cents,
-                                      value: c.id
-                                    }, _toDisplayString(c.number) + " · " + _toDisplayString(c.customer) + " · " + _toDisplayString(_ctx.money(c.due)) + " offen", 9 /* TEXT, PROPS */, ["disabled", "value"]))
-                                  }), 256 /* UNKEYED_FRAGMENT */))
-                                ], 8 /* PROPS */, ["onUpdate:modelValue"]), [
-                                  [_vModelSelect, _ctx.invoice]
-                                ])
-                              ]),
+                              (_ctx.data.choices.length>15)
+                                ? (_openBlock(), _createElementBlock("label", { key: 0 }, [
+                                    _createTextVNode("Rechnung suchen "),
+                                    _withDirectives(_createElementVNode("input", {
+                                      type: "search",
+                                      "onUpdate:modelValue": $event => ((_ctx.invoiceQuery) = $event),
+                                      onInput: $event => (_ctx.invoice=null),
+                                      placeholder: "Nummer oder Kundenname"
+                                    }, null, 40 /* PROPS, NEED_HYDRATION */, ["onUpdate:modelValue", "onInput"]), [
+                                      [_vModelText, _ctx.invoiceQuery]
+                                    ])
+                                  ]))
+                                : _createCommentVNode("v-if", true),
+                              (!_ctx.invoiceResults.length)
+                                ? (_openBlock(), _createElementBlock("p", { key: 1 }, _toDisplayString(_ctx.invoiceQuery?'Keine Treffer. Prüfen Sie Nummer oder Kundenname.':'Keine offenen, versandten Rechnungen in EUR verfügbar.'), 1 /* TEXT */))
+                                : _createCommentVNode("v-if", true),
+                              (_ctx.invoiceResults.length>50)
+                                ? (_openBlock(), _createElementBlock("small", { key: 2 }, "Die ersten 50 Treffer werden angezeigt. Mit der Suche können Sie die Auswahl eingrenzen."))
+                                : _createCommentVNode("v-if", true),
+                              (_ctx.invoiceResults.length)
+                                ? (_openBlock(), _createElementBlock("label", { key: 3 }, [
+                                    _createTextVNode("Rechnung"),
+                                    _withDirectives(_createElementVNode("select", {
+                                      "onUpdate:modelValue": $event => ((_ctx.invoice) = $event)
+                                    }, [
+                                      _createElementVNode("option", { value: null }, "Rechnung wählen"),
+                                      (_openBlock(true), _createElementBlock(_Fragment, null, _renderList(_ctx.invoiceResults.slice(0,50), (c) => {
+                                        return (_openBlock(), _createElementBlock("option", {
+                                          disabled: c.due<_ctx.selected.cents,
+                                          value: c.id
+                                        }, _toDisplayString(c.number) + " · " + _toDisplayString(c.customer) + " · " + _toDisplayString(_ctx.money(c.due)) + " offen", 9 /* TEXT, PROPS */, ["disabled", "value"]))
+                                      }), 256 /* UNKEYED_FRAGMENT */))
+                                    ], 8 /* PROPS */, ["onUpdate:modelValue"]), [
+                                      [_vModelSelect, _ctx.invoice]
+                                    ])
+                                  ]))
+                                : _createCommentVNode("v-if", true),
                               (_ctx.choice)
-                                ? (_openBlock(), _createElementBlock("p", { key: 0 }, "Offen nach Zuordnung: " + _toDisplayString(_ctx.money(_ctx.choice.due-_ctx.selected.cents)), 1 /* TEXT */))
+                                ? (_openBlock(), _createElementBlock("p", { key: 4 }, "Offen nach Zuordnung: " + _toDisplayString(_ctx.money(_ctx.choice.due-_ctx.selected.cents)), 1 /* TEXT */))
                                 : _createCommentVNode("v-if", true)
                             ], 64 /* STABLE_FRAGMENT */))
                           : _createCommentVNode("v-if", true),
                         (_ctx.selected.cents<0 && (_ctx.canDecide || _ctx.selected.document))
-                          ? (_openBlock(), _createElementBlock(_Fragment, { key: 4 }, [
+                          ? (_openBlock(), _createElementBlock(_Fragment, { key: 6 }, [
                               _createElementVNode("label", null, [
                                 _createTextVNode("Passende Belege · gleicher Betrag"),
                                 _withDirectives(_createElementVNode("select", {
@@ -377,7 +445,7 @@ return function render(_ctx, _cache) {
                                       onClick: $event => (_ctx.decide('unlink'))
                                     }, "Zuordnung lösen", 8 /* PROPS */, ["onClick"]))
                                   : _createCommentVNode("v-if", true),
-                                (_ctx.selected.state==='open' && _ctx.data.rights.ai && _ctx.selected.docs.length)
+                                (_ctx.selected.state==='open' && _ctx.data.rights.ai && _ctx.selected.docs.length && _ctx.selected.docs.length<=20)
                                   ? (_openBlock(), _createElementBlock("button", {
                                       key: 2,
                                       onClick: _ctx.match
@@ -394,21 +462,21 @@ return function render(_ctx, _cache) {
                           : _createCommentVNode("v-if", true),
                         (_ctx.canDecide)
                           ? (_openBlock(), _createElementBlock("div", {
-                              key: 5,
+                              key: 7,
                               class: "bar"
                             }, [
                               _withDirectives(_createElementVNode("input", {
                                 "onUpdate:modelValue": $event => ((_ctx.reason) = $event),
-                                placeholder: "Begründung bei Ausnahme",
+                                placeholder: _ctx.selected.state==='possible'?'Begründung erforderlich':'Grund für Ausschluss',
                                 "aria-label": "Begründung",
                                 maxlength: "240"
-                              }, null, 8 /* PROPS */, ["onUpdate:modelValue"]), [
+                              }, null, 8 /* PROPS */, ["onUpdate:modelValue", "placeholder"]), [
                                 [_vModelText, _ctx.reason]
                               ]),
                               _createElementVNode("button", {
                                 disabled: !_ctx.reason.trim(),
                                 onClick: $event => (_ctx.decide('ignore'))
-                              }, "Ausnehmen", 8 /* PROPS */, ["disabled", "onClick"]),
+                              }, "Vom Abgleich ausschließen", 8 /* PROPS */, ["disabled", "onClick"]),
                               (_ctx.selected.cents>0)
                                 ? (_openBlock(), _createElementBlock("button", {
                                     key: 0,
@@ -426,11 +494,11 @@ return function render(_ctx, _cache) {
                           : _createCommentVNode("v-if", true),
                         (_ctx.selected.invoice_id)
                           ? (_openBlock(), _createElementBlock("a", {
-                              key: 6,
+                              key: 8,
                               href: '/admin/invoices/'+_ctx.selected.invoice_id+'/view'
                             }, "Rechnung ansehen · Zahlung #" + _toDisplayString(_ctx.selected.payment_id), 9 /* TEXT, PROPS */, ["href"]))
                           : _createCommentVNode("v-if", true)
-                      ]))
+                      ], 40 /* PROPS, NEED_HYDRATION */, ["onKeydown"]))
                     : _createCommentVNode("v-if", true),
                   _createElementVNode("div", { class: "scroll panel" }, [
                     _createElementVNode("table", null, [
@@ -456,7 +524,7 @@ return function render(_ctx, _cache) {
                             ]),
                             _createElementVNode("td", {
                               class: _normalizeClass({credit:r.cents>0})
-                            }, _toDisplayString(_ctx.money(r.cents,r.currency)), 3 /* TEXT, CLASS */),
+                            }, _toDisplayString(_ctx.signed(r)), 3 /* TEXT, CLASS */),
                             _createElementVNode("td", null, [
                               _createElementVNode("span", {
                                 class: _normalizeClass(r.state)
@@ -467,19 +535,32 @@ return function render(_ctx, _cache) {
                             ]),
                             _createElementVNode("td", null, [
                               _createElementVNode("button", {
+                                "data-entry": r.id,
+                                "aria-label": (_ctx.data.rights.book && ['possible','open'].includes(r.state)?'Prüfen':'Details')+' · '+(r.payer||_ctx.date(r.day))+' · '+_ctx.signed(r),
                                 onClick: $event => (_ctx.select(r))
-                              }, "Details", 8 /* PROPS */, ["onClick"])
+                              }, _toDisplayString(_ctx.data.rights.book && ['possible','open'].includes(r.state)?'Prüfen':'Details'), 9 /* TEXT, PROPS */, ["data-entry", "aria-label", "onClick"])
                             ])
                           ], 2 /* CLASS */))
                         }), 128 /* KEYED_FRAGMENT */))
                       ])
                     ]),
                     (!_ctx.data.rows.length)
-                      ? (_openBlock(), _createElementBlock("p", { key: 0 }, "Keine Umsätze in dieser Ansicht."))
+                      ? (_openBlock(), _createElementBlock("p", { key: 0 }, [
+                          (_ctx.filter!=='all')
+                            ? (_openBlock(), _createElementBlock(_Fragment, { key: 0 }, [
+                                _createTextVNode(_toDisplayString(_ctx.filter==='open'?'Alle Umsätze sind geprüft oder gesperrt.':'Keine Umsätze für diesen Filter.') + " ", 1 /* TEXT */),
+                                _createElementVNode("button", {
+                                  onClick: $event => (_ctx.change())
+                                }, "Alle anzeigen", 8 /* PROPS */, ["onClick"])
+                              ], 64 /* STABLE_FRAGMENT */))
+                            : (_openBlock(), _createElementBlock(_Fragment, { key: 1 }, [
+                                _createTextVNode("Noch keine Umsätze für " + _toDisplayString(_ctx.accountName) + ". " + _toDisplayString(_ctx.data.rights.import?'Importieren Sie eine CSV-Datei oder einen CAMT.053-Kontoauszug (.xml).':'Die Liste wird nach dem ersten Import gefüllt.'), 1 /* TEXT */)
+                              ], 64 /* STABLE_FRAGMENT */))
+                        ]))
                       : _createCommentVNode("v-if", true)
                   ]),
                   _createElementVNode("header", null, [
-                    _createElementVNode("small", null, _toDisplayString(_ctx.data.total) + " Umsätze · " + _toDisplayString(_ctx.data.rights.qonto?"Qonto auf Abruf":"Importdaten"), 1 /* TEXT */),
+                    _createElementVNode("small", null, _toDisplayString(_ctx.data.total) + " Umsätze · Seite " + _toDisplayString(_ctx.page) + " von " + _toDisplayString(Math.max(1,Math.ceil(_ctx.data.total/50))), 1 /* TEXT */),
                     (_ctx.data.total>50)
                       ? (_openBlock(), _createElementBlock("div", {
                           key: 0,
@@ -499,7 +580,7 @@ return function render(_ctx, _cache) {
                   ]),
                   (_ctx.data.history.length)
                     ? (_openBlock(), _createElementBlock("details", { key: 1 }, [
-                        _createElementVNode("summary", null, "Letzte Importe"),
+                        _createElementVNode("summary", null, "Importverlauf"),
                         (_openBlock(true), _createElementBlock(_Fragment, null, _renderList(_ctx.data.history, (run) => {
                           return (_openBlock(), _createElementBlock("p", null, "#" + _toDisplayString(run.id) + " · " + _toDisplayString(run.created_at) + " · " + _toDisplayString(run.source.toUpperCase()) + " · " + _toDisplayString(run.added) + " neu · " + _toDisplayString(run.skipped) + " übersprungen", 1 /* TEXT */))
                         }), 256 /* UNKEYED_FRAGMENT */))
@@ -519,6 +600,7 @@ window.InvoiceShelf.booting((_app, router, api) => {
     notice: '',
     error: '',
     filter: 'all',
+    showDates: false,
     page: 1,
     account: null,
     name: '',
@@ -530,6 +612,7 @@ window.InvoiceShelf.booting((_app, router, api) => {
     to: '',
     selected: null,
     invoice: null,
+    invoiceQuery: '',
     receipt: null,
     reason: '',
     distinct: false,
@@ -539,10 +622,10 @@ window.InvoiceShelf.booting((_app, router, api) => {
   })
   const stateLabels = {
     linked: 'Beleg verknüpft',
-    booked: 'Gebucht',
+    booked: 'Zahlung erfasst',
     open: 'Zu prüfen',
     possible: 'Dublette prüfen',
-    ignored: 'Ausgenommen',
+    ignored: 'Ausgeschlossen',
     held: 'Gesperrt',
   }
   const columns = {
@@ -567,17 +650,46 @@ window.InvoiceShelf.booting((_app, router, api) => {
         stateLabels,
         columns,
         tabs: {
-          all: 'Alle',
           in: 'Eingänge',
           out: 'Ausgänge',
-          open: 'Zu prüfen',
+
           linked: 'Mit Beleg',
-          booked: 'Gebucht',
+          booked: 'Zahlung erfasst',
           held: 'Gesperrt',
-          ignored: 'Ausgenommen',
+          ignored: 'Ausgeschlossen',
         },
       }),
       computed: {
+        accountName() {
+          return this.data?.accounts.find((a) => a.id === this.account)?.name
+        },
+        pending() {
+          return (
+            Number(this.data.counts.open || 0) +
+            Number(this.data.counts.possible || 0)
+          )
+        },
+        invoiceResults() {
+          const term = this.invoiceQuery.trim().toLocaleLowerCase('de')
+          const list = this.data.choices
+          const matches = []
+          const suggested = list.find((c) => c.id === this.selected.suggestion)
+          if (suggested && !term) matches.push(suggested)
+          for (const c of list) {
+            if (!term && c === suggested) continue
+            if (
+              !term ||
+              [c.number, c.customer].some((v) =>
+                String(v || '')
+                  .toLocaleLowerCase('de')
+                  .includes(term),
+              )
+            )
+              matches.push(c)
+            if (matches.length > 50) break
+          }
+          return matches
+        },
         choice() {
           return this.data?.choices.find((c) => c.id === this.invoice)
         },
@@ -645,6 +757,19 @@ window.InvoiceShelf.booting((_app, router, api) => {
             maximumFractionDigits: 2,
           }).format(c / 100)
         },
+        signed(row) {
+          return (
+            (row.cents > 0 ? '+' : '') + this.money(row.cents, row.currency)
+          )
+        },
+        closeDetails() {
+          if (this.busy) return
+          const id = this.selected.id
+          this.selected = null
+          this.$nextTick(() =>
+            this.$el.querySelector('[data-entry="' + id + '"]')?.focus(),
+          )
+        },
         date(d) {
           return d.split('-').reverse().join('.')
         },
@@ -674,11 +799,12 @@ window.InvoiceShelf.booting((_app, router, api) => {
             await work(call, ensure)
           } catch (e) {
             if (epoch === this.epoch)
-              this.error =
-                Object.values(e.response?.data?.errors || {}).flat()[0] ||
-                e.response?.data?.message ||
-                e.message ||
-                'Anfrage fehlgeschlagen.'
+              this.error = this.notice
+                ? 'Gespeichert. Die Liste konnte nicht aktualisiert werden.'
+                : Object.values(e.response?.data?.errors || {}).flat()[0] ||
+                  e.response?.data?.message ||
+                  e.message ||
+                  'Anfrage fehlgeschlagen.'
           } finally {
             if (epoch === this.epoch) this.busy = false
           }
@@ -694,6 +820,7 @@ window.InvoiceShelf.booting((_app, router, api) => {
           if (String(data.companyId) !== this.company)
             throw Error('Falscher Firmenkontext')
           this.data = data
+          this.page = data.page || this.page
           this.account = data.a
           this.selected = null
           this.preview = null
@@ -785,6 +912,7 @@ window.InvoiceShelf.booting((_app, router, api) => {
               ...this.form,
               review: this.preview.review,
             })
+            this.data = this.form = this.preview = null
             this.notice = r.replay
               ? 'Schon vorhanden.'
               : r.added + ' Umsätze übernommen. Keine Zahlungen gebucht.'
@@ -800,9 +928,10 @@ window.InvoiceShelf.booting((_app, router, api) => {
           this.distinct = false
           this.ai = null
           this.aiDone = false
-          this.invoice = row.suggestion
-          this.receipt =
-            row.document || row.docs.find((d) => d.exact)?.key || null
+          this.invoiceQuery = ''
+          this.invoice = row.suggestion ?? null
+          this.receipt = row.document || null
+          this.$nextTick(() => this.$refs.detailTitle?.focus())
         },
         endpoint() {
           return '/' + this.account + '/entries/' + this.selected.id
@@ -838,11 +967,24 @@ window.InvoiceShelf.booting((_app, router, api) => {
               return
             Object.assign(payload, { invoice: c.id, revision: c.revision })
           }
+          if (
+            action === 'ignore' &&
+            !window.confirm(
+              'Diesen Umsatz dauerhaft vom Abgleich ausschließen? Er bleibt unter „Ausgeschlossen“ sichtbar.',
+            )
+          )
+            return
+          if (action === 'unlink') payload.document = this.selected.document
           if (action === 'link') payload.document = this.receipt
           this.run(async (call) => {
             await call(this.endpoint(), payload)
-            this.notice = 'Entscheidung gespeichert.'
-            this.page = 1
+            this.data = this.selected = null
+            this.notice = {
+              book: 'Zahlung erfasst.',
+              link: 'Beleg verknüpft.',
+              unlink: 'Zuordnung gelöst.',
+              ignore: 'Umsatz ausgeschlossen.',
+            }[action]
             await this.list(call)
           })
         },

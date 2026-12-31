@@ -158,7 +158,7 @@
   color: var(--green);
 }
 .br :is(.possible, .warn) {
-  color: #ae520c;
+  color: #984406;
 }
 .dark .br :is(.possible, .warn) {
   color: #ffbf78;
@@ -206,5 +206,116 @@
   }
   .br .panel.scroll td:nth-child(3) {
     grid-area: 1/2;
+  }
+}
+.br {
+  font-family: inherit;
+  --accent: var(--kontor-accent, #5042ce);
+  --tint: #f0efff;
+}
+.br :is(button, input:not([type='checkbox']), select) {
+  min-height: 44px;
+}
+.br :is(button, select, input, summary, h2):focus-visible {
+  outline: 3px solid var(--kontor-focus, var(--accent));
+  outline-offset: 3px;
+}
+.br h2 {
+  scroll-margin: 100px;
+}
+.br .decision {
+  border-left: 4px solid var(--accent);
+}
+.br .decision header {
+  margin: 0;
+}
+.br .stamp {
+  margin-left: auto;
+}
+.br nav {
+  gap: 8px;
+  margin: 26px 0 12px;
+}
+.br nav button {
+  border-color: transparent;
+  background: transparent;
+}
+.br nav button[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--tint);
+  font-weight: 650;
+}
+.br button.primary {
+  background: var(--kontor-accent, #5042ce);
+}
+.br button:not(:disabled):hover {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.br button.primary:hover {
+  background: #4033b0;
+  color: white;
+}
+.br td span {
+  font-weight: 600;
+}
+.br td .open {
+  color: var(--accent);
+}
+.br td .held,
+.br td .ignored {
+  color: var(--muted);
+}
+.br .scroll.panel td:nth-child(4) {
+  max-width: 250px;
+}
+.br .scroll.panel td:nth-child(2) {
+  max-width: 400px;
+}
+.br td:last-child {
+  text-align: right;
+}
+.br :is(input, select, button, .bar, header > *) {
+  min-width: 0;
+  max-width: 100%;
+}
+.br .scroll:not(.panel) td:nth-child(3) {
+  white-space: normal;
+  min-width: 170px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.br .scroll:not(.panel) td:nth-child(5) {
+  white-space: normal;
+  min-width: 160px;
+  text-align: left;
+}
+.br .scroll:not(.panel) td:nth-child(2) {
+  min-width: 105px;
+}
+@media (max-width: 680px) {
+  .br .stamp {
+    margin: 0;
+    width: 100%;
+  }
+  .br nav {
+    gap: 3px;
+  }
+  .br nav button {
+    padding-inline: 7px;
+  }
+  .br .scroll.panel td:nth-child(3) {
+    max-width: 155px;
+  }
+  .br .scroll.panel td:nth-child(2) {
+    max-width: 100%;
+  }
+  .br header .bar {
+    width: 100%;
+  }
+  .br header select {
+    width: 100%;
+  }
+  .br .decision {
+    padding: 14px;
   }
 }

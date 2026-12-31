@@ -13,7 +13,10 @@ for (const engine of [chromium, webkit]) {
     const errors = []
     page.on('pageerror', (e) => errors.push(e.message))
     await page.route('**/*', (r) =>
-      r.fulfill({ contentType: 'text/html', body: '<div id="app"></div>' }),
+      r.fulfill({
+        contentType: 'text/html',
+        body: '<style>body{font-family:system-ui;margin:0}</style><div id="app"></div>',
+      }),
     )
     await page.goto('https://fixture.test')
     await page.addScriptTag({
@@ -28,8 +31,10 @@ for (const engine of [chromium, webkit]) {
           file: 'hosting.pdf',
           date: '2026-12-19',
           label: 'Hosting',
+          exact: true,
         },
       ]
+      docs.push({ ...docs[0], key: 'bill-3-4', number: 'EXP-39' })
       const rows = [
         [
           'Nordlicht Studio',
@@ -60,26 +65,52 @@ for (const engine of [chromium, webkit]) {
       window.InvoiceShelf = {
         booting: (cb) =>
           cb(null, null, {
-            registerPage: (p) => Vue.createApp(p.component).mount('#app'),
+            registerPage: (p) =>
+              (window.vm = Vue.createApp(p.component).mount('#app')),
             on: (e, f) => {
               events[e] = f
               return () => {}
             },
             client: {
-              get: async () => ({
-                data: {
-                  companyId: 1,
-                  a: 1,
-                  accounts: [{ id: 1, name: 'Beispielkonto' }],
-                  rights: { import: true, book: true, ai: true, qonto: true },
-                  choices: [],
-                  counts: { open: 2 },
-                  rows,
-                  history: [],
-                  total: 5,
-                },
-              }),
+              get: async () =>
+                window.offline
+                  ? Promise.reject(Error('offline'))
+                  : {
+                      data: {
+                        companyId: 1,
+                        a: 1,
+                        accounts: [{ id: 1, name: 'Beispielkonto' }],
+                        rights: {
+                          import: true,
+                          book: true,
+                          ai: true,
+                          qonto: true,
+                        },
+                        choices: Array.from({ length: 10000 }, (_, i) => ({
+                          id: i + 1,
+                          number: 'RE-' + (i + 1),
+                          customer: 'Demo',
+                          due: 425000,
+                        })),
+                        counts: { open: 2 },
+                        rows,
+                        history: [
+                          {
+                            source: 'csv',
+                            created_at: '2026-12-22 12:00:00',
+                            added: 5,
+                            skipped: 0,
+                            id: 1,
+                          },
+                        ],
+                        total: 5,
+                      },
+                    },
               post: async (url, payload) => {
+                if (url.endsWith('/entries/2') && payload.action === 'link') {
+                  window.offline = true
+                  return { data: { linked: true } }
+                }
                 if (url.endsWith('/ai'))
                   return { data: { suggestion: docs[0].key } }
                 if (url.endsWith('/preview'))
@@ -118,9 +149,15 @@ for (const engine of [chromium, webkit]) {
         path: '../../../../outputs/Banking.png',
         fullPage: true,
       })
+    await page.locator('[data-entry="1"]').click()
+    assert.equal(await page.locator('.decision select option').count(), 51)
+    await page.getByRole('searchbox').fill('RE-10000')
+    assert.equal(await page.locator('.decision select option').count(), 2)
+    await page.getByText('Schließen', { exact: true }).click()
+    await page.getByText('Qonto abrufen').click()
     await page.locator('input[type=date]').first().fill('2026-12-01')
     await page.locator('input[type=date]').last().fill('2026-12-15')
-    await page.getByText('Qonto abrufen').click()
+    await page.getByText('Vorschau laden').click()
     await page.getByText('Qonto · 01.12.2026 – 15.12.2026').waitFor()
     await page.getByText('Abbrechen').click()
     await page.locator('input[type=file]').setInputFiles({
@@ -134,9 +171,72 @@ for (const engine of [chromium, webkit]) {
     assert(
       await page.evaluate(() => document.documentElement.scrollWidth <= 375),
     )
-    await page.getByText('Details', { exact: true }).nth(1).click()
+    for (const width of [320, 390, 1440]) {
+      await page.setViewportSize({ width, height: 760 })
+      await page.setViewportSize({ width: 320, height: 780 })
+      await page.evaluate(() => {
+        document.documentElement.classList.add('dark')
+        vm.data.rows[1].reference = 'Abc'.repeat(300)
+      })
+      await page.locator('[data-entry="2"]').click()
+      assert(
+        await page.evaluate(
+          () =>
+            document.activeElement === document.querySelector('.decision h2'),
+        ),
+      )
+      assert.equal(
+        await page
+          .locator('.decision select')
+          .evaluate((el) => el.selectedIndex),
+        0,
+      )
+      assert(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      )
+      await page.keyboard.press('Escape')
+      assert.equal(
+        await page.evaluate(() => document.activeElement.dataset.entry),
+        '2',
+      )
+    }
+    await page.locator('[data-entry="2"]').click()
+    assert(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    )
     await page.getByText('KI-Vorschlag anfordern').click()
     await page.getByText(/KI-Vorschlag: EXP-38/).waitFor()
+    await page.getByText('Beleg verknüpfen', { exact: true }).click()
+    await page
+      .getByRole('alert')
+      .getByText(/Liste konnte/)
+      .or(page.getByRole('alert').filter({ hasText: 'Liste konnte' }))
+      .first()
+      .waitFor()
+    assert.equal(await page.locator('.decision').count(), 0)
+    await page.evaluate(() => {
+      window.offline = false
+      document.documentElement.classList.remove('dark')
+    })
+    await page.getByText('Neu laden').click()
+    await page.getByText('Wolke Hosting').waitFor()
+    await page.evaluate(() => {
+      vm.data.rows = []
+      vm.filter = 'open'
+    })
+    await page.getByText('Alle anzeigen').click()
+    await page.getByText('Wolke Hosting').waitFor()
+    await page.evaluate(() => {
+      vm.account = null
+      vm.data.accounts = []
+      vm.data.rights.import = false
+    })
+    await page.getByText(/Es ist kein Konto/).waitFor()
+    await page.evaluate(() => vm.refresh())
     await page.locator('input[type=file]').setInputFiles({
       name: 'demo.csv',
       mimeType: 'text/csv',
@@ -144,7 +244,7 @@ for (const engine of [chromium, webkit]) {
     })
     await page.getByText('Import bestätigen').waitFor()
     await page.evaluate(() => events['company:changing']())
-    await page.getByText('demo.csv').waitFor({ state: 'detached' })
+    await page.getByText(/demo.csv/).waitFor({ state: 'detached' })
     assert.deepEqual(errors, [])
     console.log(engine.name(), 'OK')
   } finally {

@@ -11,12 +11,66 @@ use Nwidart\Modules\Facades\Module;
 
 final class Receipts
 {
+    // A request-local negative lookup avoids scanning both purchase tables for each unmatched debit.
+    private array $absent = [];
+
+    public function prepare(int $company, array $rows): void
+    {
+        $this->absent = [];
+        $this->byDay = [];
+        $amounts = [];
+        foreach ($rows as $b) {
+            if ($b['cents'] < 0 && ! $b['hold']) {
+                $amounts[-$b['cents']] = true;
+            }
+        }
+        if (! $amounts) {
+            return;
+        }
+        $eur = Currency::where('code', 'EUR')->value('id');
+        foreach ([Expense::class => 'amount', Bill::class => 'total'] as $model => $field) {
+            if (! Gate::allows('viewAny', $model)) {
+                continue;
+            }
+            foreach (array_chunk(array_keys($amounts), 400) as $chunk) {
+                $query = $model::where('company_id', $company)->where('currency_id', $eur)->whereIn($field, $chunk);
+                if ($model === Bill::class) {
+                    $query->where('status', 'POSTED');
+                }
+                foreach ($query->distinct()->pluck($field) as $found) {
+                    unset($amounts[(int) $found]);
+                }
+            }
+        }
+        $this->absent[$company] = $amounts;
+    }
+
+    private array $byDay = [];
+
+    private static function matches(?string $number, string $reference): bool
+    {
+        return mb_strlen((string) $number) >= 4 && preg_match('/(?<![\pL\pN-])'.preg_quote($number, '/').'(?![\pL\pN-])/iu', $reference);
+    }
+
     public function candidates(int $company, array $b, bool $lock = false): array
     {
         if ($b['cents'] >= 0 || ($b['hold'] ?? null)) {
             return [];
         }
         $amount = -$b['cents'];
+        if (! $lock && isset($this->absent[$company][$amount])) {
+            return [];
+        }
+        $cacheKey = $company.'-'.$b['day'].'-'.$amount;
+        if (! $lock && isset($this->byDay[$cacheKey])) {
+            $cached = $this->byDay[$cacheKey];
+            foreach ($cached as &$hit) {
+                $hit['exact'] = self::matches($hit['number'], $b['reference']);
+            }
+            unset($hit);
+
+            return $cached;
+        }
         $eur = Currency::where('code', 'EUR')->value('id');
         $day = new \DateTimeImmutable($b['day']);
         $result = [];
@@ -50,7 +104,7 @@ final class Receipts
                 $number = $bill ? ($doc->reference ?: $doc->number) : $doc->expense_number;
                 $label = $bill ? $doc->supplier?->name : strip_tags((string) $doc->notes);
                 $dateValue = substr((string) $doc->getRawOriginal($date), 0, 10);
-                $exact = mb_strlen((string) $number) >= 4 && preg_match('/(?<![\pL\pN-])'.preg_quote($number, '/').'(?![\pL\pN-])/iu', $b['reference']);
+                $exact = self::matches($number, $b['reference']);
                 $url = $bill ? '/api/v1/bills/'.$doc->id.'/attachments/'.$file->id : '/api/v1/expenses/'.$doc->id.'/show/receipt';
                 $result[] = ['key' => $key, 'date' => $dateValue, 'number' => $number, 'label' => mb_substr((string) $label, 0, 85), 'file' => $file->file_name, 'url' => $url, 'exact' => (bool) $exact];
             }
@@ -61,6 +115,13 @@ final class Receipts
                 $entry['truncated'] = true;
             }
             unset($entry);
+        }
+
+        if (! $lock) {
+            if (count($this->byDay) >= 24) {
+                array_shift($this->byDay);
+            }
+            $this->byDay[$cacheKey] = $result;
         }
 
         return $result;

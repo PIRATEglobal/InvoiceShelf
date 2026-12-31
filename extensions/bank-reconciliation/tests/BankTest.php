@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use InvoiceShelf\Modules\Registry;
 use Laravel\Sanctum\Sanctum;
+use Modules\BankReconciliation\InvoiceIndex;
 use Modules\BankReconciliation\Receipts;
 use Modules\BankReconciliation\Statement;
 use Nwidart\Modules\Facades\Module;
@@ -106,7 +107,8 @@ test('outgoing receipt is linked once and can be detached without making a payme
     $data = $this->getJson($this->url.'?filter=out')->assertOk()->assertJsonPath('total', 2)->json();
     $row = collect($data['rows'])->firstWhere('state', 'linked');
     $decide = $url.'/entries/'.$row['id'];
-    $this->postJson($decide, ['action' => 'unlink'])->assertOk();
+    $this->postJson($decide, ['action' => 'unlink', 'document' => 'stale'])->assertStatus(409);
+    $this->postJson($decide, ['action' => 'unlink', 'document' => $row['document']])->assertOk();
     $this->postJson($decide, ['action' => 'book', 'invoice' => 1, 'revision' => 'test'])->assertStatus(422);
     $this->postJson($decide, ['action' => 'link', 'document' => 'expense-999-999'])->assertStatus(409);
     $this->postJson($decide, ['action' => 'link', 'document' => $row['document']])->assertOk();
@@ -219,5 +221,74 @@ test('empty Qonto statement and interrupted pagination cannot create bookings', 
     } finally {
         $env->clear($prefix.'ACCOUNT_ID');
         $env->clear($prefix.'AUTHORIZATION');
+    }
+});
+test('conflicting identifiers inside one statement are rejected atomically', function () {
+    $a = $this->postJson($this->url.'/accounts', ['name' => 'Conflict'])->json('a');
+    $url = $this->url.'/'.$a;
+    $in = ['csv' => base64_encode("Datum;Betrag;ID\n31.12.2026;1;abc\n31.12.2026;2;abc"), 'booked_eur' => true];
+    $p = $this->postJson($url.'/preview', $in)->assertOk()->assertJsonCount(1, 'errors')->json();
+    $this->postJson($url.'/import', $in + ['review' => $p['review']])->assertStatus(409);
+    expect(DB::table('br_entries')->count())->toBe(0);
+});
+test('one thousand unmatched debits have bounded query count and stable pagination', function () {
+    $a = $this->postJson($this->url.'/accounts', ['name' => 'Scale'])->json('a');
+    $url = $this->url.'/'.$a;
+    $lines = "Datum;Betrag;ID;Verwendungszweck\n";
+    for ($i = 1; $i <= 1000; $i++) {
+        $lines .= '31.12.2026;-'.(70000 + $i).";id-$i;Beleg-$i\n";
+    }
+    $in = ['csv' => base64_encode($lines), 'booked_eur' => true];
+    $count = 0;
+    DB::listen(function () use (&$count) {
+        $count++;
+    });
+    $start = microtime(true);
+    $p = $this->postJson($url.'/preview', $in)->assertOk()->assertJsonPath('added', 1000)->json('review');
+    $this->postJson($url.'/import', $in + ['review' => $p])->assertOk()->assertJsonPath('added', 1000);
+    fprintf(STDERR, "\nScale: %d queries, %.2fs, peak %.1f MiB\n", $count, microtime(true) - $start, memory_get_peak_usage(true) / 1048576);
+    expect($count)->toBeLessThan(200);
+    $this->getJson($this->url.'?page=100')->assertOk()->assertJsonPath('page', 20)->assertJsonCount(50, 'rows');
+});
+test('dense equal amount candidates reuse queries but recompute references', function () {
+    Storage::fake('local');
+    $currency = Currency::where('code', 'EUR')->value('id');
+    for ($i = 0; $i < 12; $i++) {
+        $expense = Expense::factory()->create(['company_id' => $this->company, 'expense_number' => 'EXP-'.(100 + $i), 'currency_id' => $currency, 'expense_date' => '2026-12-29', 'amount' => 12345]);
+        $expense->addMediaFromString('fixture')->usingFileName('demo.pdf')->toMediaCollection('receipts');
+    }
+    $a = $this->postJson($this->url.'/accounts', ['name' => 'Dense'])->json('a');
+    $url = $this->url.'/'.$a;
+    $lines = "Datum;Betrag;ID;Verwendungszweck\n";
+    for ($i = 0; $i < 1000; $i++) {
+        $lines .= "31.12.2026;-123,45;id-$i;EXP-".(100 + min($i, 11))." Text $i\n";
+    }
+    $in = ['csv' => base64_encode($lines), 'booked_eur' => true];
+    $count = 0;
+    DB::listen(function () use (&$count) {
+        $count++;
+    });
+    $p = $this->postJson($url.'/preview', $in)->assertOk()->assertJsonPath('rows.0.documentLabel', 'EXP-100 · demo.pdf')->assertJsonPath('rows.1.documentLabel', 'EXP-101 · demo.pdf')->assertJsonPath('rows.11.document', null)->json('review');
+    $this->postJson($url.'/import', $in + ['review' => $p])->assertOk()->assertJsonPath('added', 1000);
+    fprintf(STDERR, "\nDense: %d queries, peak %.1f MiB\n", $count, memory_get_peak_usage(true) / 1048576);
+    expect($count)->toBeLessThan(250);
+    expect(DB::table('br_entries')->whereNotNull('document')->count())->toBe(11);
+});
+test('large invoice index retains boundaries, repeated mentions, special formats and ambiguity', function () {
+    $choices = [['id' => 0, 'number' => 'INV/2026.1', 'due' => 500]];
+    for ($i = 1; $i <= 10000; $i++) {
+        $choices[] = ['id' => $i, 'number' => 'RE-'.$i, 'due' => 500];
+    }
+    $index = new InvoiceIndex($choices);
+    $suggest = fn ($s) => $index->suggest(['cents' => 500, 'reference' => $s]);
+    expect($suggest('re-10 RE-10')['suggestion'])->toBe(10);
+    expect($suggest('RE-10001')['suggestion'])->toBeNull();
+    expect($suggest('RE-1 RE-2')['suggestion'])->toBeNull();
+    expect($suggest('INV/2026.1')['suggestion'])->toBe(0);
+    expect($suggest('payment')['alternatives'])->toHaveCount(10);
+    for ($i = 1; $i <= 1000; $i++) {
+        if ($suggest("RE-$i")['suggestion'] !== $i) {
+            throw new RuntimeException('Reference mismatch');
+        }
     }
 });

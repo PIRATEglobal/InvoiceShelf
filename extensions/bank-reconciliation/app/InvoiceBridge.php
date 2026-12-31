@@ -31,37 +31,11 @@ final class InvoiceBridge
 
     public function choices(int $company): array
     {
-        return $this->open($company)->with('customer')->orderBy('invoice_number')->get()->map(fn ($i) => [
+        return $this->open($company)->select(['id', 'invoice_number', 'customer_id', 'due_amount', 'updated_at'])->with('customer:id,company_name,name')->orderBy('invoice_number')->orderBy('id')->lazy(250)->map(fn ($i) => [
             'id' => $i->id, 'number' => $i->invoice_number, 'due' => (int) $i->due_amount,
             'customer' => $i->customer?->company_name ?: $i->customer?->name,
             'revision' => hash('sha256', json_encode([$i->id, $i->invoice_number, $i->customer_id, $i->due_amount, $i->updated_at])),
         ])->all();
-    }
-
-    public function suggest(array $b, array $choices): array
-    {
-        $refs = [];
-        $amount = [];
-        foreach ($choices as $i) {
-            if (preg_match('/(?<![\pL\pN-])'.preg_quote($i['number'], '/').'(?![\pL\pN-])/iu', $b['reference'])) {
-                $refs[] = $i;
-            }
-            if ($i['due'] === $b['cents']) {
-                $amount[] = $i;
-            }
-        }
-        $match = count($refs) === 1 ? $refs[0] : null;
-        $reason = match (true) {
-            count($refs) > 1 => 'Mehrere Rechnungen genannt',
-            $match && $match['due'] === $b['cents'] => 'Nummer und Betrag stimmen',
-            $match && $match['due'] > $b['cents'] => 'Mögliche Teilzahlung',
-            (bool) $match => 'Betrag über Restbetrag',
-            count($amount) === 1 => 'Nur der Betrag passt',
-            count($amount) > 1 => 'Mehrere gleiche Beträge',
-            default => 'Keine eindeutige Zuordnung'
-        };
-
-        return ['suggestion' => $match && $match['due'] >= $b['cents'] ? $match['id'] : null, 'why' => $reason, 'alternatives' => array_column($refs ?: $amount, 'id')];
     }
 
     public function book(int $company, object $row, int $id, string $revision): int

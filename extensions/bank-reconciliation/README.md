@@ -69,3 +69,9 @@ python3 -B -m unittest discover -s tests -p sync_test.py
 ```
 
 Standardmäßig nur Vorschau. Mit zusätzlichem --commit werden fehlerfreie Vorschauen einzeln importiert. Bei mehreren Dateien bleiben vorherige erfolgreiche Importe bestehen. Wiederholungen mit überlappenden Zeitfenstern sind vorgesehen. Der Client startet keinen Zeitplan und löscht keine Dateien. Ein erfolgreicher Lauf ist kein Nachweis lückenloser Kontodaten. Keine automatische Mahnfreigabe daraus ableiten.
+
+## Prüfstand und API-Änderung
+
+[Task Ledger](TASK_LEDGER.md) · [Page Audit](PAGE_AUDIT.md) · [Weitere Prüfungen](FUTURE_IMPROVEMENTS.md)
+
+Beim Lösen einer Belegverknüpfung muss der Client zusätzlich zu action unlink das Feld document mit dem angezeigten Belegschlüssel senden. Eine zwischenzeitlich geänderte Zuordnung führt zu HTTP 409. Das Feld alternatives ist auf zehn Hinweise begrenzt. Die vollständige Rechnungsauswahl bleibt unter choices verfügbar. Die neue Indexmigration betrifft ausschließlich br_entries.

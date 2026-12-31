@@ -52,6 +52,7 @@ final class BankController
         $a = (int) ($r->query('account') ?? $accounts->first()?->id);
         abort_if($a && ! $accounts->contains('id', $a), 404);
         $choices = $this->bridge->choices($companyId);
+        $index = new InvoiceIndex($choices);
         $query = DB::table('br_entries')->where('account_id', $a);
         $counts = (clone $query)->selectRaw('state, count(*) as n')->groupBy('state')->pluck('n', 'state');
         $filter = $r->query('filter', 'all');
@@ -66,14 +67,14 @@ final class BankController
         if ($filter === 'out') {
             $query->where('cents', '<', 0);
         }
-        $page = max(1, (int) $r->query('page', 1));
         $total = $query->count();
-        $rows = $query->orderByDesc('day')->orderByDesc('id')->forPage($page, 50)->get()->map(function ($row) use ($choices, $companyId) {
+        $page = min(max(1, (int) $r->query('page', 1)), max(1, (int) ceil($total / 50)));
+        $rows = $query->orderByDesc('day')->orderByDesc('id')->forPage($page, 50)->get()->map(function ($row) use ($index, $companyId) {
             $b = json_decode(Crypt::decryptString($row->details), true);
             unset($row->details,$row->external,$row->fingerprint);
 
-            $info = $b['cents'] > 0 && ! $b['hold'] ? $this->bridge->suggest($b, $choices) : ['why' => $b['hold'] ?: 'Ausgang', 'suggestion' => null];
-            $docs = $this->receipts->candidates($companyId, $b);
+            $info = $b['cents'] > 0 && ! $b['hold'] ? $index->suggest($b) : ['why' => $b['hold'] ?: 'Ausgang', 'suggestion' => null];
+            $docs = in_array($row->state, ['open', 'possible', 'linked'], true) ? $this->receipts->candidates($companyId, $b) : [];
 
             return (array) $row + ['currency' => $b['currency'], 'status' => $b['status'], 'docs' => $docs] + $info + ['payer' => $b['payer'], 'reference' => $b['reference'], 'bank_id' => $b['id']];
         });
@@ -126,7 +127,7 @@ final class BankController
             $known = [];
             $seen = [];
             $new = [];
-            $choices = $this->bridge->choices($company);
+            $index = null;
             $keys = [];
             $hashes = [];
             foreach ($p['rows'] as $i => $b) {
@@ -151,6 +152,10 @@ final class BankController
                 $identities[$keys[$i] ?? 'line-'.$i] = $hash;
             }
             $freq = array_count_values($identities);
+            $canLink = $this->auth->allows($actor, $company, 'bank-reconciliation:book');
+            if ($canLink) {
+                $this->receipts->prepare($company, $p['rows']);
+            }
             $claims = [];
             foreach ($p['rows'] as $i => &$b) {
                 if ($b['skip']) {
@@ -166,25 +171,23 @@ final class BankController
 
                     continue;
                 }
-                $possible = isset($seen[$hash]) || $freq[$hash] > 1;
-                $docs = $this->receipts->candidates($company, $b);
+                $possible = isset($seen[$hash]) || ($freq[$hash] ?? 0) > 1;
+                $docs = $canLink && $b['reference'] !== '' ? $this->receipts->candidates($company, $b) : [];
                 $matches = array_values(array_filter($docs, fn ($doc) => $doc['exact']));
                 foreach ($matches as $match) {
                     $claims[$match['key']][] = [$i, count($new)];
                 }
                 $link = null;
-                if (! $possible && ! $b['hold'] && count($matches) === 1 && count($docs) < 51 && empty($matches[0]['truncated']) && $this->auth->allows($actor, $company, 'bank-reconciliation:book')) {
-                    $candidate = $matches[0]['key'];
-                    if (! DB::table('br_entries')->where('document', $candidate)->exists()) {
-                        $link = $candidate;
-
-                    }
+                if (! $possible && ! $b['hold'] && count($matches) === 1 && count($docs) < 51 && empty($matches[0]['truncated'])) {
+                    $link = $matches[0]['key'];
                 }
-                $new[] = ['document' => $link, 'linked_by' => $link ? 'reference' : null, 'account_id' => $account, 'line' => $b['line'], 'day' => $b['day'], 'cents' => $b['cents'], 'external' => $key, 'fingerprint' => $hash, 'details' => Crypt::encryptString(json_encode($b, JSON_THROW_ON_ERROR)), 'state' => $b['hold'] ? 'held' : ($possible ? 'possible' : ($link ? 'linked' : 'open'))];
+                $new[] = ['document' => $link, 'linked_by' => $link ? 'reference' : null, 'account_id' => $account, 'line' => $b['line'], 'day' => $b['day'], 'cents' => $b['cents'], 'external' => $key, 'fingerprint' => $hash, 'details' => $write ? Crypt::encryptString(json_encode($b, JSON_THROW_ON_ERROR)) : null, 'state' => $b['hold'] ? 'held' : ($possible ? 'possible' : ($link ? 'linked' : 'open'))];
                 $b['possible'] = $possible;
                 $b['document'] = $link;
+                $b['documentLabel'] = $link ? $matches[0]['number'].' · '.$matches[0]['file'] : null;
                 if (! $b['hold'] && $b['cents'] > 0) {
-                    $b += $this->bridge->suggest($b, $choices);
+                    $index ??= new InvoiceIndex($this->bridge->choices($company));
+                    $b += $index->suggest($b);
                 } else {
                     $b['why'] = $b['hold'] ?: ($link ? 'Beleg eindeutig' : 'Beleg prüfen');
                 }
@@ -193,13 +196,20 @@ final class BankController
                 }
             }
             unset($b);
-            foreach ($claims as $entries) {
-                if (count($entries) < 2) {
+            $assigned = [];
+            foreach (array_chunk(array_keys($claims), 400) as $keysToCheck) {
+                foreach (DB::table('br_entries')->whereIn('document', $keysToCheck)->pluck('document') as $document) {
+                    $assigned[$document] = true;
+                }
+            }
+            foreach ($claims as $document => $entries) {
+                if (count($entries) < 2 && ! isset($assigned[$document])) {
                     continue;
                 }
                 foreach ($entries as [$i,$index]) {
                     $p['rows'][$i]['document'] = null;
-                    $p['rows'][$i]['why'] = 'Mehrere Umsätze zu einem Beleg';
+                    $p['rows'][$i]['documentLabel'] = null;
+                    $p['rows'][$i]['why'] = isset($assigned[$document]) ? 'Beleg bereits verknüpft' : 'Mehrere Umsätze zu einem Beleg';
                     $new[$index]['document'] = null;
                     $new[$index]['linked_by'] = null;
                     if ($new[$index]['state'] === 'linked') {
@@ -213,8 +223,8 @@ final class BankController
                 abort_if($p['errors'] || ! hash_equals($p['review'], (string) $r->input('review')), 409, 'Import geändert. Vorschau erneut prüfen.');
                 $profile = json_encode($p['profile'], JSON_THROW_ON_ERROR);
                 $batch = DB::table('br_imports')->insertGetId(['account_id' => $account, 'digest' => $p['digest'], 'profile' => $profile, 'source' => $p['source'], 'actor' => $actor, 'created_at' => now(), 'added' => count($new), 'skipped' => count($p['rows']) - count($new)]);
-                foreach ($new as $row) {
-                    DB::table('br_entries')->insert($row + ['batch' => $batch]);
+                foreach (array_chunk($new, 50) as $chunk) {
+                    DB::table('br_entries')->insert(array_map(fn ($row) => $row + ['batch' => $batch], $chunk));
                 }
                 if ($p['source'] === 'csv') {
                     $this->accounts($company)->where('id', $account)->update(['profile' => $profile]);
@@ -240,7 +250,7 @@ final class BankController
     public function decide(Request $r, int $companyId, int $account, int $entry)
     {
         $actor = $this->access($r, $companyId, 'book');
-        $v = $r->validate(['action' => 'required|in:book,ignore,link,unlink', 'document' => 'required_if:action,link|string|max:100', 'invoice' => 'required_if:action,book|integer', 'revision' => 'required_if:action,book|string', 'reason' => 'nullable|string|max:240', 'distinct' => 'boolean']);
+        $v = $r->validate(['action' => 'required|in:book,ignore,link,unlink', 'document' => 'required_if:action,link,unlink|string|max:100', 'invoice' => 'required_if:action,book|integer', 'revision' => 'required_if:action,book|string', 'reason' => 'nullable|string|max:240', 'distinct' => 'boolean']);
 
         return DB::transaction(function () use ($v, $companyId, $account, $entry, $actor) {
             abort_unless($this->accounts($companyId)->where('id', $account)->lockForUpdate()->first(), 404);
@@ -248,7 +258,7 @@ final class BankController
             $row = $q->lockForUpdate()->first();
             abort_unless($row, 404);
             if ($v['action'] === 'unlink') {
-                abort_unless($row->state === 'linked' && $row->document, 409);
+                abort_unless($row->state === 'linked' && $row->document === $v['document'], 409, 'Zuordnung geändert. Bitte neu laden.');
                 $q->update(['state' => 'open', 'document' => null, 'linked_by' => null, 'actor' => $actor, 'decided_at' => now(), 'reason' => 'Beleg gelöst']);
 
                 return $this->reply(['unlinked' => true]);
