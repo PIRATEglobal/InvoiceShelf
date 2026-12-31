@@ -786,6 +786,21 @@ return function render(_ctx, _cache) {
                         _createTextVNode(" KI-Vorschläge automatisch vorbereiten "),
                         _createElementVNode("small", null, "Nur Vergleichswerte, keine Dateien. Es können Anbieterkosten entstehen.")
                       ]))
+                    : _createCommentVNode("v-if", true),
+                  (_ctx.data.aiStatus && !_ctx.data.rights.ai && _ctx.data.rights.book)
+                    ? (_openBlock(), _createElementBlock("details", { key: 4 }, [
+                        _createElementVNode("summary", null, "Belegabgleich ohne KI"),
+                        (_ctx.data.aiStatus==='missing')
+                          ? (_openBlock(), _createElementBlock("p", { key: 0 }, "Für KI-Vorschläge fehlt das optionale Modul AiAssistant."))
+                          : (_ctx.data.aiStatus==='disabled')
+                            ? (_openBlock(), _createElementBlock("p", { key: 1 }, "Das Modul AiAssistant ist deaktiviert."))
+                            : (_ctx.data.aiStatus==='restricted')
+                              ? (_openBlock(), _createElementBlock("p", { key: 2 }, "Für KI-Vorschläge fehlt die Berechtigung „use ai“."))
+                              : (_ctx.data.aiStatus==='unconfigured')
+                                ? (_openBlock(), _createElementBlock("p", { key: 3 }, "Für dieses Unternehmen fehlen die Textgenerierung oder die Modellauswahl im AiAssistant."))
+                                : (_openBlock(), _createElementBlock("p", { key: 4 }, "Der KI-Assistent ist derzeit nicht verfügbar.")),
+                        _createElementVNode("p", null, "Der automatische Abgleich nach Regeln und die manuelle Belegprüfung bleiben verfügbar.")
+                      ]))
                     : _createCommentVNode("v-if", true)
                 ], 64 /* STABLE_FRAGMENT */))
               : _createCommentVNode("v-if", true)

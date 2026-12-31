@@ -3,7 +3,7 @@
   "alias": "bankreconciliation",
   "slug": "bank-reconciliation",
   "description": "Review and reconcile statement credits from CSV and authenticated feeds",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "priority": 0,
   "providers": [
     "Modules\\BankReconciliation\\BankProvider"

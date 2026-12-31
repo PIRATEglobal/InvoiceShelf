@@ -141,9 +141,10 @@ final class BankController
         }
 
         $rights['qonto'] = $rights['import'] && $a && Qonto::settings($companyId, $a) !== null;
-        $rights['ai'] = $rights['ai'] && $this->receipts->available($companyId);
+        $aiStatus = $rights['ai'] && $rights['book'] ? $this->receipts->aiStatus($companyId) : null;
+        $rights['ai'] = $aiStatus === 'ready';
 
-        return $this->reply(compact('accounts', 'reviewCount', 'a', 'rows', 'history', 'choices', 'total', 'page', 'counts', 'rights', 'companyId'));
+        return $this->reply(compact('accounts', 'aiStatus', 'reviewCount', 'a', 'rows', 'history', 'choices', 'total', 'page', 'counts', 'rights', 'companyId'));
     }
 
     public function preview(Request $r, int $companyId, int $account)

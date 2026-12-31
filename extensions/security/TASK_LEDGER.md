@@ -3,11 +3,24 @@
 | ID | Stand | Priorität und Aufgabe |
 |---|---|---|
 | A01 | Erledigt | P0 Lokaler Test aller vier Module mit Produktionsabhängigkeiten und Hybrid-PDF |
-| A02 | Ausstehend | P0 Produktive Abnahme durch Betreiber, alle vier Module |
+| A02 | Teilweise | P0 Erstabnahme für 109c5eb ausgewertet. Freigabe zur Bearbeitung im Editor. Keine Gesamtfreigabe. Wiederholung nach A09 und A11. |
 | A03 | Erledigt | P0 Sicherheits- und Kompatibilitätsprüfung für jeden Merge |
 | A04 | Erledigt | P1 Tägliche Release- und Sicherheitsüberwachung |
 | A05 | Erledigt | P1 Versionsregister |
 | A06 | Erledigt | P1 Rückkehrpfad zu offiziellen Modulen |
+| A07 | Erledigt | P0 Fußzeile bei zwei Positionen für Pur, Klar und Edition auf Seite eins halten. Gotenberg 8.34 und echte PDF-Textextraktion in tests/einvoice.php. |
+| A08 | Erledigt | P0 Mehrseitige Tabelle mit 85 zusätzlichen Zeilen ohne verlorene oder doppelte Zeilen und genau einer IBAN je Seite geprüft. |
+| A09 | Ausstehend | P0 Betreiber prüft nach Bereitstellung von TemplateRuntime 0.0.4 erneut Kurz- und Langbeleg, echte Firmendaten, Logo und Archivschutz mit isolierten Testdaten. |
+| A10 | Erledigt | P0 Schreibfreie Prüfung aller Modulpfade einschließlich Versionsgleichstand, veralteter Pakete und Fingerabdruck des E-Invoicing-Bundles. |
+| A11 | Ausstehend | P0 Betreiber klärt persistente Kopien für Banking und E-Invoicing. Wechsel mit Rückweg und vollständiger erneuter Abnahme. EI-05 separat beachten. |
+| A12 | Ausstehend | P1 Optionale KI braucht AiAssistant, Unternehmenskonfiguration und Berechtigungen. Keine Aktivierung oder Anbieteranfrage im Fork-Test. Siehe Banking B19. |
+
+## Erste Betreiberabnahme
+
+- Banking 0.1.0 aktiv. Navigation, Berechtigungen, sieben Routen und CSV-Vorschau bestanden. Kein Import. Die persistente Kopie verhindert Updates. KI fehlt.
+- TemplateRuntime 0.0.3 aktiv. Daten und Archivierung korrekt. Kurze Rechnungen erzeugten in allen drei Designs eine zusätzliche Seite ausschließlich mit der Fußzeile. Lokal reproduziert.
+- TemplateEditor 0.0.3 aktiv. Bearbeitung, studio:check und alle drei Vorschauen bestanden. Die Vorschau allein belegt die finale Seiteneinteilung nicht.
+- EInvoicing 0.1.1 aktiv. Zwölf Prüfungen laut Betreiber bestanden mit der vorhandenen Kopie. Kein Nachweis für das gleich versionierte Fork-Paket. Bei späterer Prüfung Pfad, Commit und Bundle-Prüfsumme dokumentieren.
 
 [Prüfablauf und Rückkehr zum Herstellerpaket](MODULES.md) · [Versionsregister](versions.json)
 

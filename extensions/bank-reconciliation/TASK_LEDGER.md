@@ -14,7 +14,7 @@ Jeder Punkt bleibt bis zum verlinkten Nachweis offen. Änderungen am Core, Versa
 | B06 | Erledigt | Detailfokus, Escape, Seitenkontext, Fehler nach erfolgreicher Speicherung | Browser |
 | B07 | Erledigt | Importfolgen, Dateiangabe, Dubletten und Ausnahmen erklären | tests/browser.mjs und tests/BankTest.php |
 | B08 | Erledigt | Mobil, Desktop, Tastatur, lange Inhalte und dunkle Ansicht | Chromium und WebKit |
-| B09 | Erledigt | Paket, Datenbank, Routen, API, Sync, sauberer Branch | 20 Pest-Tests, 261 Assertions, 5 Sync-Tests, Paket, Routencache und drei konkurrierende SQLite-Buchungstests bestanden |
+| B09 | Erledigt | Paket, Datenbank, Routen, API, Sync, sauberer Branch | 21 Pest-Tests, 271 Assertions, 5 Sync-Tests, Paket, Routencache und drei konkurrierende SQLite-Buchungstests bestanden |
 | B10 | Ausstehend | Echte Bankformate, Qonto-Testzugang und KI-Anbieter | [Abnahme](FUTURE_IMPROVEMENTS.md) |
 | B11 | Ausstehend | Echte Nutzer, Screenreader und Parallelbetrieb mit vielen offenen Rechnungen auf weiteren Datenbanken | [Abnahme](FUTURE_IMPROVEMENTS.md) |
 | B12 | Zurückgestellt | Kontist-Livezugang, GLS-Direktabruf, Stornosynchronisierung und Mahnfreigaben | [Plan](PLAN.md) und [Abnahme](FUTURE_IMPROVEMENTS.md) |
@@ -24,5 +24,6 @@ Jeder Punkt bleibt bis zum verlinkten Nachweis offen. Änderungen am Core, Versa
 | B16 | Erledigt | Automatische KI-Vorbereitung und Vorrang manueller Auswahl bei späten Antworten | tests/BankTest.php mit Testadapter, tests/browser.mjs mit verzögerten Antworten. Externe Modellgüte bleibt B10. |
 | B17 | Erledigt | Verknüpfen und weiter, Überspringen, Ausblenden belegter Dateien, Rückfall bei nicht darstellbaren Formaten | Browser- und API-Prüfung mit synthetischen Belegen |
 | B18 | Erledigt | Tokenrechte, signierte Importvorschau, eindeutige Kontoquelle je Unternehmen und Teilzahlungen | BankTest.php prüft eingeschränkte Tokens, Quellkonflikt, abweichenden Zahler und Restbetrag nach Wiederholung. |
+| B19 | Erledigt | Fehlendes oder inaktives AiAssistant-Modul, fehlende Rechte und Konfiguration in der Banking-Oberfläche unterscheiden | BankTest.php prüft fehlendes Modul und Tokenrechte. browser.mjs prüft den Hinweis in Chromium und WebKit. Betreiberprüfung A12 offen. |
 
 [Prüfergebnisse](PAGE_AUDIT.md) · [Plan](PLAN.md) · [Betriebsgrenzen](README.md)

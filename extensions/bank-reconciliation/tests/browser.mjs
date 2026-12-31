@@ -204,6 +204,17 @@ for (const engine of [chromium, webkit]) {
     })
     await page.addScriptTag({ path: 'dist/init.js' })
     await page.getByText('Wolke Hosting').waitFor()
+    await page.evaluate(() => {
+      vm.data.rights.ai = false
+      vm.data.aiStatus = 'missing'
+    })
+    await page.getByText('Belegabgleich ohne KI').click()
+    await page.getByText(/fehlt das optionale Modul AiAssistant/).waitFor()
+    assert.equal(await page.locator('.ai-setting').count(), 0)
+    await page.evaluate(() => {
+      vm.data.aiStatus = 'ready'
+      vm.data.rights.ai = true
+    })
     if (engine === chromium)
       await page.screenshot({
         path: '../../../../outputs/Banking.png',

@@ -138,9 +138,9 @@ final class Receipts
         return Storage::disk($file->disk)->download($file->getPathRelativeToRoot(), $file->file_name, ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
     }
 
-    public function available(int $company): bool
+    public function aiStatus(int $company): string
     {
-        return app(ReceiptAdvisor::class)->available($company);
+        return app(ReceiptAdvisor::class)->status($company);
     }
 
     // Never send raw statements, filenames, account numbers or document contents to the model.
@@ -159,7 +159,7 @@ final class Receipts
 
     public function rank(int $company, array $b, array $docs): ?string
     {
-        abort_unless($this->available($company), 422, 'KI-Assistent nicht verfügbar.');
+        abort_unless($this->aiStatus($company) === 'ready', 422, 'KI-Assistent nicht verfügbar.');
         abort_unless(count($docs) > 0 && count($docs) <= 20, 422, 'Für die KI-Prüfung werden 1 bis 20 Kandidaten benötigt.');
         $features = self::features($b, $docs);
         try {

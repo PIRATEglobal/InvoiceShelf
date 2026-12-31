@@ -3,7 +3,7 @@
   "alias": "templateruntime",
   "slug": "template-runtime",
   "description": "Local render guard probe independent of the editing UI",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "priority": 0,
   "providers": [
     "Modules\\TemplateRuntime\\GuardProvider"

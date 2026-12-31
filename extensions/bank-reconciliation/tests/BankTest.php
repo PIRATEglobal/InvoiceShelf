@@ -318,9 +318,9 @@ test('receipt review ranks only unassigned files, exposes no raw data and requir
 
         public int $company = 0;
 
-        public function available(int $company): bool
+        public function status(int $company): string
         {
-            return true;
+            return 'ready';
         }
 
         public function choose(int $company, array $features): string
@@ -378,5 +378,16 @@ test('partial allocation and stale retries preserve the actual open balance', fu
     $this->postJson($target, $payload)->assertStatus(409);
     expect((int) $invoice->fresh()->due_amount)->toBe(6544);
     $wrong = ['csv' => base64_encode(str_replace('Test GmbH', 'Other GmbH', base64_decode($this->csv['csv'])))];
-    $this->postJson($url.'/preview', $wrong)->assertOk()->assertJsonCount(1,'errors');
+    $this->postJson($url.'/preview', $wrong)->assertOk()->assertJsonCount(1, 'errors');
+});
+
+test('missing optional assistant does not block banking or contact providers', function () {
+    $user = User::findOrFail(1);
+    BouncerFacade::allow($user)->to('bank-reconciliation:ai');
+    BouncerFacade::refreshFor($user);
+    Sanctum::actingAs($user, ['*']);
+    $this->getJson($this->url)->assertOk()->assertJsonPath('rights.ai', false)->assertJsonPath('aiStatus', 'missing');
+    Sanctum::actingAs($user, ['bank-reconciliation:view']);
+    $this->getJson($this->url)->assertOk()->assertJsonPath('rights.ai', false)->assertJsonPath('aiStatus', null);
+    Http::assertNothingSent();
 });

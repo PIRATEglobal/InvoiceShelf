@@ -22,7 +22,7 @@ touch "$DB_DATABASE"
 php artisan migrate --force >/dev/null
 php -r 'require "vendor/autoload.php"; $app=require "bootstrap/app.php"; $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap(); App\Platform\Operations\Installation\Application\InstallationState::setCurrentVersion();'
 test "$(php artisan route:list --path=bank-reconciliation --json | php -r 'echo count(json_decode(stream_get_contents(STDIN),true));')" = 0
-php artisan install:module BankReconciliation 0.1.0
+php artisan install:module BankReconciliation 0.1.1
 php artisan modules:reconcile
 php artisan route:cache
 php artisan route:list --path=bank-reconciliation
