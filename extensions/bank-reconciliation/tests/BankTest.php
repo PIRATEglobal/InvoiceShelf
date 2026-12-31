@@ -36,7 +36,9 @@ beforeEach(function () {
     $m->register();
     $m->boot();
     if (! Schema::hasTable('br_accounts')) {
-        (require glob(base_path('Modules/BankReconciliation/database/migrations/*.php'))[0])->up();
+        foreach (glob(base_path('Modules/BankReconciliation/database/migrations/*.php')) as $migration) {
+            (require $migration)->up();
+        }
     }
     $user = User::findOrFail(1);
     $this->company = $user->companies()->firstOrFail()->id;
@@ -171,6 +173,9 @@ XML;
     $this->postJson($url.'/preview', $input)->assertOk()->assertJsonPath('added', 0);
     $this->postJson($url.'/preview', ['camt' => base64_encode(str_replace('00001<', '00002<', $xml))])->assertStatus(409);
     $this->postJson($url.'/preview', ['camt' => base64_encode('<!DOCTYPE Document>'.$xml)])->assertStatus(422);
+    $this->postJson($this->url.'/accounts', ['name' => 'Second'])->assertOk();
+    $second = DB::table('br_accounts')->where('name', 'Second')->value('id');
+    $this->postJson($this->url.'/'.$second.'/preview', $input)->assertStatus(409);
     $old = str_replace(['001.08', '<Cd>BOOK</Cd>'], ['001.02', 'BOOK'], $xml);
     expect(Statement::read(['camt' => base64_encode($old)], null)['rows'][0]['cents'])->toBe(-1234);
 });
@@ -347,4 +352,31 @@ test('receipt review ranks only unassigned files, exposes no raw data and requir
     $this->postJson($target, ['action' => 'link', 'document' => $key])->assertOk();
     $this->getJson($this->url.'?filter=receipts')->assertJsonPath('total', 1)->assertJsonCount(1, 'rows.0.docs')->assertJsonPath('rows.0.docs.0.label', 'Kopierraum');
     $this->getJson($this->url.'?filter=linked')->assertJsonPath('rows.0.docs.0.key', $key);
+});
+test('scoped API token cannot inherit unrelated owner privileges', function () {
+    $user = User::findOrFail(1);
+    Sanctum::actingAs($user, ['bank-reconciliation:view']);
+    $this->getJson($this->url)->assertOk()->assertJsonPath('rights.import', false)->assertJsonPath('rights.book', false);
+    $this->postJson($this->url.'/accounts', ['name' => 'Not permitted'])->assertForbidden();
+    expect(DB::table('br_accounts')->count())->toBe(0);
+});
+test('partial allocation and stale retries preserve the actual open balance', function () {
+    $eur = Currency::where('code', 'EUR')->firstOrFail();
+    CompanySetting::setSettings(['currency' => (string) $eur->id], $this->company);
+    $invoice = Invoice::factory()->create(['invoice_number' => 'RE-8745', 'company_id' => $this->company, 'status' => 'SENT', 'paid_status' => 'UNPAID', 'total' => 130000, 'due_amount' => 130000, 'currency_id' => $eur->id, 'type' => 'INVOICE', 'invoice_date' => '2026-12-01']);
+    $invoice->customer->forceFill(['currency_id' => $eur->id, 'company_id' => $this->company])->save();
+    $a = $this->postJson($this->url.'/accounts', ['name' => 'Part'])->json('a');
+    $url = $this->url.'/'.$a;
+    $p = $this->postJson($url.'/preview', $this->csv)->assertOk()->assertJsonPath('rows.0.why', 'Mögliche Teilzahlung')->json();
+    $this->postJson($url.'/import', $this->csv + ['review' => ['bad']])->assertStatus(409);
+    $this->postJson($url.'/import', $this->csv + ['review' => $p['review']])->assertOk();
+    $data = $this->getJson($this->url)->json();
+    $choice = collect($data['choices'])->firstWhere('id', $invoice->id);
+    $target = $url.'/entries/'.$data['rows'][0]['id'];
+    $payload = ['action' => 'book', 'invoice' => $invoice->id, 'revision' => $choice['revision']];
+    $this->postJson($target, $payload)->assertOk();
+    $this->postJson($target, $payload)->assertStatus(409);
+    expect((int) $invoice->fresh()->due_amount)->toBe(6544);
+    $wrong = ['csv' => base64_encode(str_replace('Test GmbH', 'Other GmbH', base64_decode($this->csv['csv'])))];
+    $this->postJson($url.'/preview', $wrong)->assertOk()->assertJsonCount(1,'errors');
 });

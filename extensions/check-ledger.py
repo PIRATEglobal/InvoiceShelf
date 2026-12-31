@@ -31,7 +31,7 @@ def check(label, actual, required):
 
 for prefix, name, size in [
     ("G", "TASK_LEDGER.md", 9),
-    ("B", "bank-reconciliation/TASK_LEDGER.md", 17),
+    ("B", "bank-reconciliation/TASK_LEDGER.md", 18),
 ]:
     rows = re.findall(r"^\| (" + prefix + r"\d+) \| ([^|]+) \|", read(name), re.M)
     check(prefix, [key for key, _ in rows], [f"{prefix}{i:02}" for i in range(1, size + 1)])

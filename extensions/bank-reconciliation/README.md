@@ -33,6 +33,8 @@ KI-Vorschläge erfordern zusätzlich das aktive Modul AiAssistant, dessen Konfig
 
 ## API
 
+Eingeschränkte Sanctum-Tokens benötigen zusätzlich zu den Unternehmensrechten bank-reconciliation:view und die jeweilige weitere Berechtigung. Die signierte Vorschau gilt nur für dieselbe Person, Firma, Kontoauswahl und unveränderte Importdaten.
+
 Sanctum, Header company passend zur URL, JSON. Basis /api/v1/bank-reconciliation/{companyId}. GET liefert Konten und Umsatzliste mit account, filter und page als optionalen Parametern. POST /accounts mit {"name":"Beispiel"} legt ein Konto an. POST /{account}/preview akzeptiert beispielsweise
 
 ```json
@@ -65,7 +67,7 @@ Nach Konfiguration erscheint die Datumsauswahl im Banking. Alternativ an preview
 
 **GLS.** Neben dem [CSV-Export](https://www.gls.de/gls-bank/service/fragen-antworten/onlinebanking/welche-umsaetze-kann-ich-abrufen/) werden [CAMT-Kontoauszüge](https://www.gls.de/iso20022/) als XML mit Standard-Namensraum camt.053.001.08 oder .02 unterstützt. UTF-8, maximal 2 MiB, ein Konto pro Datei. Für die API das XML als Base64 im Feld camt senden. Es werden nur einzelne gebuchte EUR-Umsätze zur Entscheidung freigegeben. Sammelposten, Stornos und vorgemerkte Vorgänge bleiben gesperrt. Kein direkter FinTS- oder EBICS-Dialog. Die XML-Dateien müssen bereits vorliegen.
 
-Beim ersten bestätigten CAMT- oder Qonto-Import wird das lokale Konto an diese Quelle gebunden. Vor der ersten Bestätigung die ausgewählte Firma und das Konto sorgfältig prüfen. Bei CAMT sind die letzten vier IBAN-Stellen sichtbar. Die Kontobindung nutzt einen vom Anwendungsschlüssel abhängigen Prüfwert. Bei Schlüsselwechsel ist eine kontrollierte Migration erforderlich. CSV und die generische API bleiben nutzbar. Quellenwechsel mit abweichenden IDs oder Referenzen kann zusätzliche Prüfungen erfordern.
+Beim ersten bestätigten CAMT- oder Qonto-Import wird das lokale Konto an diese Quelle gebunden. Eine Quelle kann je Unternehmen nur einem Konto gehören. Vor einem Upgrade bestehender Testinstallationen doppelte Quellzuordnungen prüfen, da der eindeutige Index sonst die Migration verhindert. Vor der ersten Bestätigung die ausgewählte Firma und das Konto sorgfältig prüfen. Bei CAMT sind die letzten vier IBAN-Stellen sichtbar. Die Kontobindung nutzt einen vom Anwendungsschlüssel abhängigen Prüfwert. Bei Schlüsselwechsel ist eine kontrollierte Migration erforderlich. CSV und die generische API bleiben nutzbar. Quellenwechsel mit abweichenden IDs oder Referenzen kann zusätzliche Prüfungen erfordern.
 
 ## Wiederholbarer Abruf
 

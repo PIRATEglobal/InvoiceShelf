@@ -2,21 +2,32 @@
 
 namespace Modules\BankReconciliation;
 
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use InvoiceShelf\Modules\Contracts\Host\ModuleAuthorization;
+use Nwidart\Modules\Facades\Module;
 
 final class BankController
 {
     public function __construct(private ModuleAuthorization $auth, private InvoiceBridge $bridge, private Receipts $receipts) {}
 
+    private function allowed(Request $r, int $company, string $action): bool
+    {
+        $permission = 'bank-reconciliation:'.$action;
+
+        return ($r->user()->currentAccessToken()?->can($permission) ?? true)
+            && $this->auth->allows((int) $r->user()->id, $company, $permission);
+    }
+
     private function access(Request $r, int $company, string $action = 'view'): int
     {
+        abort_unless(Module::find('BankReconciliation')?->isEnabled(), 404);
         $actor = (int) $r->user()->id;
         abort_unless($r->header('company') === (string) $company && $r->user()->companies()->whereKey($company)->exists(), 403);
         foreach (array_unique(['view', $action]) as $ability) {
-            abort_unless($this->auth->allows($actor, $company, 'bank-reconciliation:'.$ability), 403);
+            abort_unless($this->allowed($r, $company, $ability), 403);
         }
         $this->bridge->access();
         if (! $r->isMethod('GET')) {
@@ -24,6 +35,19 @@ final class BankController
         }
 
         return $actor;
+    }
+
+    // Competing transactions can claim the same attachment or bank identity.
+    private function transaction(\Closure $work, int $attempts = 1)
+    {
+        try {
+            return DB::transaction($work, $attempts);
+        } catch (UniqueConstraintViolationException $e) {
+            if (! str_contains($e->getSql(), 'br_')) {
+                throw $e;
+            }
+            abort(409, 'Zuordnung oder Bankverbindung inzwischen geändert. Bitte neu laden.');
+        }
     }
 
     private function accounts(int $company)
@@ -61,7 +85,7 @@ final class BankController
 
     public function index(Request $r, int $companyId)
     {
-        $actor = $this->access($r, $companyId);
+        $this->access($r, $companyId);
         $accounts = $this->accounts($companyId)->orderBy('id')->get(['id', 'name']);
         $a = (int) ($r->query('account') ?? $accounts->first()?->id);
         abort_if($a && ! $accounts->contains('id', $a), 404);
@@ -113,7 +137,7 @@ final class BankController
         $history = DB::table('br_imports')->where('account_id', $a)->orderByDesc('id')->limit(10)->get(['id', 'source', 'actor', 'created_at', 'added', 'skipped', 'digest']);
         $rights = [];
         foreach (['import', 'book', 'ai'] as $ability) {
-            $rights[$ability] = $this->auth->allows($actor, $companyId, 'bank-reconciliation:'.$ability);
+            $rights[$ability] = $this->allowed($r, $companyId, $ability);
         }
 
         $rights['qonto'] = $rights['import'] && $a && Qonto::settings($companyId, $a) !== null;
@@ -144,19 +168,21 @@ final class BankController
             $feed = Qonto::fetch($company, $account, $range['qonto']);
         }
 
-        return DB::transaction(function () use ($r, $company, $account, $write, $actor, $feed) {
+        return $this->transaction(function () use ($r, $company, $account, $write, $actor, $feed) {
             $bank = $write ? $this->lockAccount($company, $account) : $this->accounts($company)->where('id', $account)->first();
             abort_unless($bank, 404);
             $p = $feed ?? Statement::read($r->json()->all(), $bank->profile);
             if (in_array($p['source'], ['camt', 'qonto'], true)) {
-                $first = DB::table('br_imports')->where('account_id', $account)->whereIn('source', ['qonto', 'camt'])->orderBy('id')->value('profile');
-                abort_if($first && (json_decode($first, true)['binding'] ?? null) !== $p['profile']['binding'], 409, 'Der Kontoauszug gehört zu einem anderen Bankkonto.');
+                $binding = $p['profile']['binding'];
+                abort_if($bank->source_binding !== null && $bank->source_binding !== $binding, 409, 'Der Kontoauszug gehört zu einem anderen Bankkonto.');
+                abort_if($this->accounts($company)->where('id', '<>', $account)->where('source_binding', $binding)->exists(), 409, 'Diese Bankverbindung wird bereits in einem anderen Konto verwendet.');
             }
             $replay = DB::table('br_imports')->where(['account_id' => $account, 'digest' => $p['digest']])->first();
             if ($replay) {
                 return $this->reply(['replay' => $replay->id, 'added' => 0, 'errors' => [], 'rows' => [], 'profile' => $p['profile']]);
             }
             $known = [];
+            $payers = [];
             $seen = [];
             $new = [];
             $index = null;
@@ -172,6 +198,7 @@ final class BankController
             foreach (array_chunk(array_filter($keys), 400) as $chunk) {
                 foreach (DB::table('br_entries')->where('account_id', $account)->whereIn('external', $chunk)->get() as $old) {
                     $known[$old->external] = $old->fingerprint;
+                    $payers[$old->external] = json_decode(Crypt::decryptString($old->details), true)['payer'];
                 }
             }
             foreach (array_chunk($hashes, 400) as $chunk) {
@@ -184,7 +211,7 @@ final class BankController
                 $identities[$keys[$i] ?? 'line-'.$i] = $hash;
             }
             $freq = array_count_values($identities);
-            $canLink = $this->auth->allows($actor, $company, 'bank-reconciliation:book');
+            $canLink = $this->allowed($r, $company, 'book');
             if ($canLink) {
                 $this->receipts->prepare($company, $p['rows']);
             }
@@ -196,7 +223,7 @@ final class BankController
                 $key = $keys[$i];
                 $hash = $hashes[$i];
                 if ($key && isset($known[$key])) {
-                    if ($known[$key] !== $hash) {
+                    if ($known[$key] !== $hash || ($payers[$key] !== '' && $b['payer'] !== '' && mb_strtolower($payers[$key]) !== mb_strtolower($b['payer']))) {
                         $p['errors'][] = 'Zeile '.$b['line'].' – Bank-ID mit widersprüchlichen Daten.';
                     }
                     $b['skip'] = 'Bank-ID bereits bekannt';
@@ -225,6 +252,7 @@ final class BankController
                 }
                 if ($key) {
                     $known[$key] = $hash;
+                    $payers[$key] = $b['payer'];
                 }
             }
             unset($b);
@@ -250,9 +278,14 @@ final class BankController
                 }
             }
             $p['added'] = count($new);
-            $p['review'] = hash('sha256', json_encode([$actor, $company, $account, $p], JSON_THROW_ON_ERROR));
+            $p['review'] = hash_hmac('sha256', json_encode([$actor, $company, $account, $p], JSON_THROW_ON_ERROR), config('app.key'));
             if ($write) {
+                abort_unless(is_string($r->input('review')), 409, 'Vorschau fehlt.');
                 abort_if($p['errors'] || ! hash_equals($p['review'], (string) $r->input('review')), 409, 'Import geändert. Vorschau erneut prüfen.');
+                abort_unless(count($new) > 0, 409, 'Keine neuen Umsätze.');
+                if (isset($binding) && $bank->source_binding === null) {
+                    $this->accounts($company)->where('id', $account)->update(['source_binding' => $binding]);
+                }
                 $profile = json_encode($p['profile'], JSON_THROW_ON_ERROR);
                 $batch = DB::table('br_imports')->insertGetId(['account_id' => $account, 'digest' => $p['digest'], 'profile' => $profile, 'source' => $p['source'], 'actor' => $actor, 'created_at' => now(), 'added' => count($new), 'skipped' => count($p['rows']) - count($new)]);
                 foreach (array_chunk($new, 50) as $chunk) {
@@ -311,7 +344,7 @@ final class BankController
         $actor = $this->access($r, $companyId, 'book');
         $v = $r->validate(['action' => 'required|in:book,ignore,link,unlink', 'document' => 'required_if:action,link,unlink|string|max:100', 'invoice' => 'required_if:action,book|integer', 'revision' => 'required_if:action,book|string', 'reason' => 'nullable|string|max:240', 'distinct' => 'boolean']);
 
-        return DB::transaction(function () use ($v, $companyId, $account, $entry, $actor) {
+        return $this->transaction(function () use ($v, $companyId, $account, $entry, $actor) {
             $this->lockAccount($companyId, $account);
             $q = DB::table('br_entries')->where(['id' => $entry, 'account_id' => $account]);
             $row = $q->lockForUpdate()->first();
