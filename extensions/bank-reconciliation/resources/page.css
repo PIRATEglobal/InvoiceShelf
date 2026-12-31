@@ -1,0 +1,210 @@
+.br {
+  --line: #dce3ed;
+  --muted: #52647a;
+  --card: white;
+  --accent: #1854bd;
+  --tint: #edf5ff;
+  --green: #107655;
+  color: #17283f;
+  margin: auto;
+  max-width: 1220px;
+  padding: clamp(12px, 3vw, 40px);
+  font: 14px/1.55 system-ui;
+  overflow-wrap: anywhere;
+}
+.dark .br {
+  --line: #394960;
+  --muted: #bdcadd;
+  --card: #172233;
+  --accent: #9dc6ff;
+  --tint: #233857;
+  --green: #61d6ac;
+  color: #eef3ff;
+}
+.br * {
+  box-sizing: border-box;
+}
+.br fieldset {
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  border: none;
+}
+.br :is(header, .bar, nav) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.br header {
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+.br :is(p, h1, h2) {
+  margin: 0;
+}
+.br h1 {
+  font-size: 29px;
+  font-weight: 650;
+  letter-spacing: -0.7px;
+}
+.br h2 {
+  font-size: 18px;
+  font-weight: 600;
+}
+.br :is(small, p) {
+  color: var(--muted);
+  display: block;
+}
+.br small {
+  font-size: 13px;
+  margin-top: 3px;
+}
+.br :is(button, input:not([type='checkbox']), select) {
+  max-width: 100%;
+  font: inherit;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: inherit;
+  padding: 8px 12px;
+}
+.br :is(summary, button) {
+  font-weight: 550;
+  cursor: pointer;
+}
+.br :is(button:hover, a, summary) {
+  color: var(--accent);
+}
+.br button.primary {
+  background: #1854bd;
+  border-color: transparent;
+  color: white;
+}
+.br :disabled:not(fieldset) {
+  opacity: 0.52;
+  cursor: default;
+}
+.br nav {
+  gap: 4px;
+  margin: 12px 0;
+}
+.br nav button {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+}
+.br nav [aria-pressed='true'],
+.br tr.active {
+  background: var(--tint);
+  color: var(--accent);
+}
+.br .panel {
+  border: 1px solid var(--line);
+  background: var(--card);
+  border-radius: 12px;
+  margin: 16px 0;
+  padding: 20px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.br .scroll {
+  overflow: auto;
+}
+.br .scroll.panel {
+  display: block;
+  padding: 0;
+}
+.br .scroll > p {
+  padding: 24px;
+}
+.br table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.br :is(td, th) {
+  padding: 15px 16px;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.br td {
+  border-top: 1px solid var(--line);
+}
+.br :is(td, th):nth-child(2) {
+  min-width: 195px;
+  white-space: normal;
+}
+.br td:nth-child(4) {
+  min-width: 155px;
+  white-space: normal;
+}
+.br td:nth-child(3) {
+  font-weight: 600;
+  text-align: right;
+}
+.br th {
+  font-weight: 550;
+  color: var(--muted);
+  font-size: 13px;
+}
+.br th:nth-child(3) {
+  text-align: right;
+}
+.br :is(.credit, .linked, .booked, .good) {
+  color: var(--green);
+}
+.br :is(.possible, .warn) {
+  color: #ae520c;
+}
+.dark .br :is(.possible, .warn) {
+  color: #ffbf78;
+}
+.br :is(.warn, .good) {
+  padding: 12px;
+  background: var(--tint);
+  border-radius: 8px;
+  margin-bottom: 8px;
+}
+.br .mapping {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(205px, 100%), 1fr));
+  gap: 14px;
+}
+.br label select {
+  display: block;
+  margin-top: 5px;
+  width: 100%;
+}
+@media (max-width: 680px) {
+  .br .panel.scroll table,
+  .br .panel.scroll tbody {
+    display: block;
+  }
+  .br .panel.scroll thead {
+    position: absolute;
+    clip-path: inset(100%);
+  }
+  .br .panel.scroll tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 14px;
+    gap: 7px;
+    border-top: 1px solid var(--line);
+  }
+  .br .panel.scroll td {
+    border: 0;
+    min-width: 0;
+    padding: 0;
+    white-space: normal;
+  }
+  .br .panel.scroll td:nth-child(2) {
+    grid-column: 1/-1;
+  }
+  .br .panel.scroll td:nth-child(3) {
+    grid-area: 1/2;
+  }
+}

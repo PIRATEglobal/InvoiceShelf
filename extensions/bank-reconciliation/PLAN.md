@@ -1,0 +1,17 @@
+# Zahlungsabgleich 0.1
+
+1. **Grenze zum Host.** Eigenes SDK-Modul im Fork mit eigener Migration, Navigation und Rechten. Nur der Adapter kennt den Zahlungsdienst. Keine Änderung der Hosttabellen, Scheduler oder Mailregeln.
+2. **Eingang.** Pro Unternehmen ein stabiler Kontoschlüssel je tatsächlich verwendetem Bankkonto. Vorschau ohne Datenbankänderung. CSV mit Header, Trennzeichen und Spaltenprofil oder strukturierte API-Daten. Stichtag ist das Buchungsdatum. Nur endgültig gebuchte Umsätze verwenden. Rohdatei und Zugangsdaten nicht speichern.
+3. **Wiederholung.** SHA-256 pro Datei und Konto, versionierte Spaltenbelegung je Import, Bank-ID über beide Eingänge, zusätzlicher Vergleich von Datum, Centbetrag und Referenz. Identische Zeilen ohne eindeutige ID erhalten und kennzeichnen. Konflikte sperren den gesamten Import. Originale bleiben unverändert.
+4. **Prüfung.** Offene versandte Rechnungen in EUR, eindeutige Nummer im Verwendungszweck und Restbetrag vergleichen. Bei unklaren Angaben zeigt der Prüfkorb Alternativen. Ein Betrag allein ist kein Buchungsauftrag. Sammel- und Überzahlungen bleiben zur manuellen Bearbeitung.
+5. **Bestätigung.** Bankkonto, Umsatz und Rechnung sperren. Erneut Berechtigung, Firma, Währung und Restbetrag prüfen. Gewählte Zuordnung und native Zahlung atomar speichern. Wer, wann, Quelle und Zahlungs-ID bleiben sichtbar. Wiederholte Buchung verweigern.
+6. **Abnahme.** Isolierte SQLite-Fixtures, Mail- und Benachrichtigungs-Fakes, konkurrierende und wiederholte Requests, Browserprüfung. Keine Live-Verbindung. Erst nach Anbieterfreigabe einen Kontist-Abruf an die Eingangs-API anschließen. Automatische Mahnungen benötigen separat nachgewiesene vollständige Bankdaten.
+
+Vergleich: [Lexware](https://help.lexware.de/de-form/articles/548881-umsatze-per-csv-datei-importieren) bietet Spaltenzuordnung. [sevdesk](https://hilfe.sevdesk.de/de/articles/9360778-doppelte-transaktionen-im-zahlungskonto) dokumentiert doppelte CSV-Importe. [Xero](https://central.xero.com/0/article/Duplicate-Statement-Lines-report-New) kennzeichnet mögliche Doppelungen anhand mehrerer Merkmale.
+
+## Banking und Belege
+
+7. **Eigene Ansicht.** Wie bei [FastBill](https://support.fastbill.com/hc/de/articles/360013039679-Rechnungen-und-Belege-im-Banking-zuweisen) geht die Prüfung vom Umsatz aus. Alle importierten Bewegungen je Konto anzeigen, auch Ausgänge, nicht zugeordnete und gesperrte Positionen. Nur gebuchte EUR-Umsätze zur Entscheidung zulassen.
+8. **Belege.** Ausgaben und gebuchte Eingangsrechnungen im Unternehmen nach Betrag, Dokumentdatum und Referenz prüfen. Nur eindeutig belegte Zuordnungen beim bestätigten Import übernehmen. Bei mehreren Ansprüchen innerhalb eines Imports keine automatische Auswahl. Verknüpfungen bleiben lösbar und erzeugen keine zweite Ausgabe.
+9. **Optionale KI.** Über den [InvoiceShelf-Assistenten](https://github.com/InvoiceShelf/module-ai-assistant) auf Anforderung ausschließlich abgeleitete Vergleichswerte bewerten. Die Antwort muss eine lokal zulässige Position mit zusätzlichem Merkmal sein. Bei Ausfall bleibt die manuelle Prüfung verfügbar. Kein selbständiges Buchen.
+10. **Weitere Abnahme vor produktiver Nutzung.** Reale Exportvarianten anonymisiert vergleichen, aktivierten KI-Assistenten mit Testanbieter prüfen, parallele Buchungen auf der jeweiligen Zieldatenbank und den vollständigen Ablauf in der jeweiligen Host-Version testen. Bankabruf, Stornosynchronisierung und Mahnfreigaben getrennt behandeln.

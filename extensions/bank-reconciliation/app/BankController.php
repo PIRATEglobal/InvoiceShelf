@@ -1,0 +1,269 @@
+<?php
+
+namespace Modules\BankReconciliation;
+
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
+use InvoiceShelf\Modules\Contracts\Host\ModuleAuthorization;
+
+final class BankController
+{
+    public function __construct(private ModuleAuthorization $auth, private InvoiceBridge $bridge, private Receipts $receipts) {}
+
+    private function access(Request $r, int $company, string $action = 'view'): int
+    {
+        $actor = (int) $r->user()->id;
+        abort_unless($r->header('company') === (string) $company && $r->user()->companies()->whereKey($company)->exists(), 403);
+        foreach (array_unique(['view', $action]) as $ability) {
+            abort_unless($this->auth->allows($actor, $company, 'bank-reconciliation:'.$ability), 403);
+        }
+        $this->bridge->access();
+        if (! $r->isMethod('GET')) {
+            abort_unless($r->isJson(), 415);
+        }
+
+        return $actor;
+    }
+
+    private function accounts(int $company)
+    {
+        return DB::table('br_accounts')->where('company_id', $company);
+    }
+
+    private function reply(array $result)
+    {
+        return response()->json($result)->header('Cache-Control', 'private, no-store');
+    }
+
+    public function account(Request $r, int $companyId)
+    {
+        $this->access($r, $companyId, 'import');
+        $v = $r->validate(['name' => ['required', 'string', 'max:64', 'regex:/^[\pL\pN ._-]+$/u']]);
+        $this->accounts($companyId)->insertOrIgnore(['company_id' => $companyId, 'name' => trim($v['name'])]);
+
+        return $this->index($r, $companyId);
+    }
+
+    public function index(Request $r, int $companyId)
+    {
+        $actor = $this->access($r, $companyId);
+        $accounts = $this->accounts($companyId)->orderBy('id')->get(['id', 'name']);
+        $a = (int) ($r->query('account') ?? $accounts->first()?->id);
+        abort_if($a && ! $accounts->contains('id', $a), 404);
+        $choices = $this->bridge->choices($companyId);
+        $query = DB::table('br_entries')->where('account_id', $a);
+        $counts = (clone $query)->selectRaw('state, count(*) as n')->groupBy('state')->pluck('n', 'state');
+        $filter = $r->query('filter', 'all');
+        if ($filter === 'open') {
+            $query->whereIn('state', ['open', 'possible']);
+        } elseif (in_array($filter, ['booked', 'ignored', 'possible', 'held', 'linked'], true)) {
+            $query->where('state', $filter);
+        }
+        if ($filter === 'in') {
+            $query->where('cents', '>', 0);
+        }
+        if ($filter === 'out') {
+            $query->where('cents', '<', 0);
+        }
+        $page = max(1, (int) $r->query('page', 1));
+        $total = $query->count();
+        $rows = $query->orderByDesc('day')->orderByDesc('id')->forPage($page, 50)->get()->map(function ($row) use ($choices, $companyId) {
+            $b = json_decode(Crypt::decryptString($row->details), true);
+            unset($row->details,$row->external,$row->fingerprint);
+
+            $info = $b['cents'] > 0 && ! $b['hold'] ? $this->bridge->suggest($b, $choices) : ['why' => $b['hold'] ?: 'Ausgang', 'suggestion' => null];
+            $docs = $this->receipts->candidates($companyId, $b);
+
+            return (array) $row + ['currency' => $b['currency'], 'status' => $b['status'], 'docs' => $docs] + $info + ['payer' => $b['payer'], 'reference' => $b['reference'], 'bank_id' => $b['id']];
+        });
+        $history = DB::table('br_imports')->where('account_id', $a)->orderByDesc('id')->limit(10)->get(['id', 'source', 'actor', 'created_at', 'added', 'skipped', 'digest']);
+        $rights = [];
+        foreach (['import', 'book', 'ai'] as $ability) {
+            $rights[$ability] = $this->auth->allows($actor, $companyId, 'bank-reconciliation:'.$ability);
+        }
+
+        $rights['ai'] = $rights['ai'] && $this->receipts->available();
+
+        return $this->reply(compact('accounts', 'a', 'rows', 'history', 'choices', 'total', 'page', 'counts', 'rights', 'companyId'));
+    }
+
+    public function preview(Request $r, int $companyId, int $account)
+    {
+        return $this->run($r, $companyId, $account, false);
+    }
+
+    public function store(Request $r, int $companyId, int $account)
+    {
+        return $this->run($r, $companyId, $account, true);
+    }
+
+    private function run(Request $r, int $company, int $account, bool $write)
+    {
+        $actor = $this->access($r, $company, 'import');
+        abort_if(strlen($r->getContent()) > 3000000, 413);
+
+        return DB::transaction(function () use ($r, $company, $account, $write, $actor) {
+            $bank = $this->accounts($company)->where('id', $account)->lockForUpdate()->first();
+            abort_unless($bank, 404);
+            $p = Statement::read($r->json()->all(), $bank->profile);
+            $replay = DB::table('br_imports')->where(['account_id' => $account, 'digest' => $p['digest']])->first();
+            if ($replay) {
+                return $this->reply(['replay' => $replay->id, 'added' => 0, 'errors' => [], 'rows' => [], 'profile' => $p['profile']]);
+            }
+            $known = [];
+            $seen = [];
+            $new = [];
+            $choices = $this->bridge->choices($company);
+            $keys = [];
+            $hashes = [];
+            foreach ($p['rows'] as $i => $b) {
+                if ($b['skip']) {
+                    continue;
+                }
+                $keys[$i] = $b['id'] !== '' ? hash('sha256', ($b['hold'] ? $b['status'].':' : 'booked:').$b['id']) : null;
+                $hashes[$i] = hash('sha256', json_encode([$b['day'], $b['cents'], $b['currency'], $b['hold'], preg_replace('/[^\pL\pN]/u', '', mb_strtolower($b['reference']))]));
+            }
+            foreach (array_chunk(array_filter($keys), 400) as $chunk) {
+                foreach (DB::table('br_entries')->where('account_id', $account)->whereIn('external', $chunk)->get() as $old) {
+                    $known[$old->external] = $old->fingerprint;
+                }
+            }
+            foreach (array_chunk($hashes, 400) as $chunk) {
+                foreach (DB::table('br_entries')->where('account_id', $account)->whereIn('fingerprint', $chunk)->pluck('fingerprint') as $hash) {
+                    $seen[$hash] = true;
+                }
+            }
+            $identities = [];
+            foreach ($hashes as $i => $hash) {
+                $identities[$keys[$i] ?? 'line-'.$i] = $hash;
+            }
+            $freq = array_count_values($identities);
+            $claims = [];
+            foreach ($p['rows'] as $i => &$b) {
+                if ($b['skip']) {
+                    continue;
+                }
+                $key = $keys[$i];
+                $hash = $hashes[$i];
+                if ($key && isset($known[$key])) {
+                    if ($known[$key] !== $hash) {
+                        $p['errors'][] = 'Zeile '.$b['line'].' – Bank-ID mit widersprüchlichen Daten.';
+                    }
+                    $b['skip'] = 'Bank-ID bereits bekannt';
+
+                    continue;
+                }
+                $possible = isset($seen[$hash]) || $freq[$hash] > 1;
+                $docs = $this->receipts->candidates($company, $b);
+                $matches = array_values(array_filter($docs, fn ($doc) => $doc['exact']));
+                foreach ($matches as $match) {
+                    $claims[$match['key']][] = [$i, count($new)];
+                }
+                $link = null;
+                if (! $possible && ! $b['hold'] && count($matches) === 1 && count($docs) < 51 && empty($matches[0]['truncated']) && $this->auth->allows($actor, $company, 'bank-reconciliation:book')) {
+                    $candidate = $matches[0]['key'];
+                    if (! DB::table('br_entries')->where('document', $candidate)->exists()) {
+                        $link = $candidate;
+
+                    }
+                }
+                $new[] = ['document' => $link, 'linked_by' => $link ? 'reference' : null, 'account_id' => $account, 'line' => $b['line'], 'day' => $b['day'], 'cents' => $b['cents'], 'external' => $key, 'fingerprint' => $hash, 'details' => Crypt::encryptString(json_encode($b, JSON_THROW_ON_ERROR)), 'state' => $b['hold'] ? 'held' : ($possible ? 'possible' : ($link ? 'linked' : 'open'))];
+                $b['possible'] = $possible;
+                $b['document'] = $link;
+                if (! $b['hold'] && $b['cents'] > 0) {
+                    $b += $this->bridge->suggest($b, $choices);
+                } else {
+                    $b['why'] = $b['hold'] ?: ($link ? 'Beleg eindeutig' : 'Beleg prüfen');
+                }
+                if ($key) {
+                    $known[$key] = $hash;
+                }
+            }
+            unset($b);
+            foreach ($claims as $entries) {
+                if (count($entries) < 2) {
+                    continue;
+                }
+                foreach ($entries as [$i,$index]) {
+                    $p['rows'][$i]['document'] = null;
+                    $p['rows'][$i]['why'] = 'Mehrere Umsätze zu einem Beleg';
+                    $new[$index]['document'] = null;
+                    $new[$index]['linked_by'] = null;
+                    if ($new[$index]['state'] === 'linked') {
+                        $new[$index]['state'] = 'open';
+                    }
+                }
+            }
+            $p['added'] = count($new);
+            $p['review'] = hash('sha256', json_encode([$actor, $company, $account, $p], JSON_THROW_ON_ERROR));
+            if ($write) {
+                abort_if($p['errors'] || ! hash_equals($p['review'], (string) $r->input('review')), 409, 'Import geändert. Vorschau erneut prüfen.');
+                $profile = json_encode($p['profile'], JSON_THROW_ON_ERROR);
+                $batch = DB::table('br_imports')->insertGetId(['account_id' => $account, 'digest' => $p['digest'], 'profile' => $profile, 'source' => $p['source'], 'actor' => $actor, 'created_at' => now(), 'added' => count($new), 'skipped' => count($p['rows']) - count($new)]);
+                foreach ($new as $row) {
+                    DB::table('br_entries')->insert($row + ['batch' => $batch]);
+                }
+                if ($p['source'] === 'csv') {
+                    $this->accounts($company)->where('id', $account)->update(['profile' => $profile]);
+                }
+                $p['batch'] = $batch;
+            }
+
+            return $this->reply($p);
+        });
+    }
+
+    public function ai(Request $r, int $companyId, int $account, int $entry)
+    {
+        $this->access($r, $companyId, 'ai');
+        abort_unless($this->accounts($companyId)->where('id', $account)->exists(), 404);
+        $row = DB::table('br_entries')->where(['account_id' => $account, 'id' => $entry, 'state' => 'open'])->first();
+        abort_unless($row && $row->cents < 0, 404);
+        $b = json_decode(Crypt::decryptString($row->details), true);
+
+        return $this->reply(['suggestion' => $this->receipts->rank($companyId, $b, $this->receipts->candidates($companyId, $b))]);
+    }
+
+    public function decide(Request $r, int $companyId, int $account, int $entry)
+    {
+        $actor = $this->access($r, $companyId, 'book');
+        $v = $r->validate(['action' => 'required|in:book,ignore,link,unlink', 'document' => 'required_if:action,link|string|max:100', 'invoice' => 'required_if:action,book|integer', 'revision' => 'required_if:action,book|string', 'reason' => 'nullable|string|max:240', 'distinct' => 'boolean']);
+
+        return DB::transaction(function () use ($v, $companyId, $account, $entry, $actor) {
+            abort_unless($this->accounts($companyId)->where('id', $account)->lockForUpdate()->first(), 404);
+            $q = DB::table('br_entries')->where(['id' => $entry, 'account_id' => $account]);
+            $row = $q->lockForUpdate()->first();
+            abort_unless($row, 404);
+            if ($v['action'] === 'unlink') {
+                abort_unless($row->state === 'linked' && $row->document, 409);
+                $q->update(['state' => 'open', 'document' => null, 'linked_by' => null, 'actor' => $actor, 'decided_at' => now(), 'reason' => 'Beleg gelöst']);
+
+                return $this->reply(['unlinked' => true]);
+            }
+            abort_unless(in_array($row->state, ['possible', 'open'], true), 409, 'Bereits bearbeitet.');
+            if ($v['action'] === 'link') {
+                abort_if($row->state === 'possible' && (empty($v['distinct']) || empty($v['reason'])), 409);
+                $b = json_decode(Crypt::decryptString($row->details), true);
+                $docs = $this->receipts->candidates($companyId, $b, true);
+                abort_unless(in_array($v['document'], array_column($docs, 'key'), true), 409, 'Beleg nicht mehr verfügbar.');
+                abort_if(DB::table('br_entries')->where('document', $v['document'])->exists(), 409, 'Beleg schon zugeordnet.');
+                $q->update(['state' => 'linked', 'document' => $v['document'], 'linked_by' => 'manual', 'actor' => $actor, 'decided_at' => now(), 'reason' => $v['reason'] ?? null]);
+
+                return $this->reply(['linked' => true]);
+            }
+            abort_if($v['action'] === 'book' && $row->cents <= 0, 422);
+            $book = $v['action'] === 'book';
+            $reason = trim($v['reason'] ?? '');
+            abort_if((! $book || $row->state === 'possible') && ! $reason, 422, 'Begründung fehlt.');
+            abort_if($book && $row->state === 'possible' && empty($v['distinct']), 409, 'Mögliche Dublette zuerst prüfen.');
+            if ($book) {
+                abort_unless((clone $q)->where('state', $row->state)->update(['state' => 'booking']) === 1, 409);
+            }
+            $payment = $book ? $this->bridge->book($companyId, $row, $v['invoice'], $v['revision']) : null;
+            $q->update(['payment_id' => $payment, 'invoice_id' => $book ? $v['invoice'] : null, 'state' => $book ? 'booked' : 'ignored', 'actor' => $actor, 'decided_at' => now(), 'reason' => $reason]);
+
+            return $this->reply(compact('payment'));
+        }, 3);
+    }
+}
