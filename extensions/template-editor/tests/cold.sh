@@ -11,6 +11,10 @@ test ! -e "$DB_DATABASE"
 touch "$DB_DATABASE"
 php artisan migrate --quiet --no-interaction
 php cold.php prepare
+if [[ "${STUDIO_PACKAGED:-}" == 1 ]]; then
+  php -r '$db = new PDO("sqlite:".getenv("DB_DATABASE")); if ($db->query("SELECT COUNT(*) FROM modules WHERE enabled = 1")->fetchColumn()) exit(1);'
+  php artisan install:module BankReconciliation 0.1.0 --no-interaction
+fi
 if [[ -n "${STUDIO_PREVIOUS:-}" ]]; then
   (cd "$STUDIO_PREVIOUS" && shasum -a 256 -c SHA256SUMS >/dev/null)
   mv Modules/TemplateEditor next-editor
@@ -58,6 +62,9 @@ if [[ -f einvoice.php ]]; then
   fi
 fi
 php artisan route:cache
+if [[ "${STUDIO_PACKAGED:-}" == 1 ]]; then
+  php artisan route:list --path=bank-reconciliation --json | php -r 'exit(count(json_decode(stream_get_contents(STDIN),true,512,JSON_THROW_ON_ERROR)) === 7 ? 0 : 1);'
+fi
 php artisan studio:check
 php artisan route:clear
 echo "Cold installation, second installation, revision retention and cached routes passed"

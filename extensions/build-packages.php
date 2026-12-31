@@ -18,7 +18,7 @@ $entries = json_decode($fs->get($studio.'/package-files.json'), true, 512, JSON_
 foreach (['TemplateRuntime' => 'studio-runtime', 'TemplateEditor' => 'studio-editor'] as $name => $folder) {
     $source = $name === 'TemplateEditor' ? $studio : $studio.'/runtime';
     $out = __DIR__.'/'.$folder;
-    if (is_link($out) || (file_exists($out) && ! is_file($out.'/.generated'))) {
+    if (is_link($out) || (file_exists($out) && (! is_file($out.'/.generated') || $fs->get($out.'/.generated') !== $name))) {
         throw new RuntimeException("Refusing to overwrite unmanaged $folder");
     }
     if (is_dir($out) && ! $fs->deleteDirectory($out)) {
@@ -45,8 +45,22 @@ foreach (['TemplateRuntime' => 'studio-runtime', 'TemplateEditor' => 'studio-edi
 
 // The SDK installs the reviewed lock separately. Never resolve new versions here.
 $einvoice = __DIR__.'/e-invoicing';
-if (is_link($einvoice) || is_link($einvoice.'/bundle')) {
+if (is_link($einvoice) || is_link($einvoice.'/bundle') || ! is_file($einvoice.'/bundle.lock')) {
     throw new RuntimeException('Unsafe E-Invoicing output directory');
 }
 (new BundleBuilder(ComposerProcess::locate()))->build($einvoice, $root.'/composer.lock');
 PackageValidator::validate($einvoice);
+
+// The host lock changes bundle.json. Pin the executable payload independently.
+$files = [];
+foreach ($fs->allFiles($einvoice.'/bundle', true) as $file) {
+    $relative = str_replace(DIRECTORY_SEPARATOR, '/', $file->getRelativePathname());
+    if ($relative !== 'bundle.json') {
+        $files[$relative] = hash_file('sha256', $file->getPathname()).'  '.$relative."\n";
+    }
+}
+ksort($files, SORT_STRING);
+$expected = trim($fs->get(__DIR__.'/security/e-invoicing/bundle.sha256'));
+if (! hash_equals($expected, hash('sha256', implode('', $files)))) {
+    throw new RuntimeException('Unexpected E-Invoicing dependencies. Review the SDK output before updating the checksum.');
+}
