@@ -30,7 +30,7 @@ def check(label, actual, required):
 
 
 for prefix, name, size in [
-    ("A", "security/TASK_LEDGER.md", 12),
+    ("A", "security/TASK_LEDGER.md", 15),
     ("G", "TASK_LEDGER.md", 9),
     ("B", "bank-reconciliation/TASK_LEDGER.md", 19),
 ]:

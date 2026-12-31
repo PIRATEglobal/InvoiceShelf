@@ -57,12 +57,31 @@ def upstream(fetch=get):
     same('release state', 'published', release['state'])
     same('channel', 'stable', release['channel'])
     same('yanked', None, release['yanked_reason'])
-    source = fetch(GH + 'module-e-invoicing/commits/HEAD')['sha']
+    commit = fetch(GH + 'module-e-invoicing/commits/HEAD')
+    source = commit['sha']
+    if commit['commit']['verification']['verified'] is not True:
+        raise ValueError('GitHub has not verified the E-Invoicing source signature')
     same('marketplace vs upstream HEAD', release['source_commit'], source)
     return dict(branch=fetch(GH + 'InvoiceShelf/commits/3.x')['sha'],
                 release=releases[0]['tag_name'],
                 stable=next(r['tag_name'] for r in releases if not r['prerelease']),
                 einvoice=source, marketplace=release['version'], artifact=release['artifact']['sha256'])
+
+
+def source_tree(directory, commit, fetch=get):
+    tree = fetch(GH + f'module-e-invoicing/git/trees/{commit}?recursive=1')
+    same('complete Git tree', False, tree['truncated'])
+    tracked = {item['path']: item['sha'] for item in tree['tree']
+               if item['type'] == 'blob' and not item['path'].startswith('.github/')}
+    names = [row.split('  ', 1)[1] for row in
+             (HERE / 'e-invoicing/source.sha256').read_text().splitlines()]
+    same('source inventory', sorted(names), sorted(tracked))
+    paths = [directory / name for name in names]
+    if any(path.is_symlink() or not path.is_file() for path in paths):
+        raise ValueError('Missing source or unexpected link')
+    blobs = sp.check_output(['git', 'hash-object', '--no-filters', '--', *paths],
+                            cwd=ROOT, text=True).splitlines()
+    same('upstream Git objects', [tracked[name] for name in names], blobs)
 
 
 def audit(work, lock):
@@ -86,13 +105,18 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--local', action='store_true', help='inventory only')
     parser.add_argument('--archive', type=Path, help='offline npm snapshot for reproduction')
+    parser.add_argument('--source', type=Path, help='verify the upstream E-Invoicing export')
     args = parser.parse_args()
+    if args.source and args.local:
+        parser.error('--source requires network access')
     reg = read(HERE / 'versions.json')
     failed = []
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         checks = {'inventory': lambda: local(reg)}
         if not args.local:
+            if args.source:
+                checks['upstream files'] = lambda: source_tree(args.source.resolve(), reg['upstream']['einvoice'])
             checks.update({
                 'releases': lambda: same('review upstream changes', reg['upstream'], upstream()),
                 'host PHP': lambda: audit(ROOT, None),

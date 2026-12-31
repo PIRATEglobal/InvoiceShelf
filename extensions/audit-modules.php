@@ -54,6 +54,12 @@ foreach ($catalog as $name => $folder) {
     }
     if ($name === 'EInvoicing') {
         // Never execute the classmap of a conflicting package.
+        try {
+            $entry['fork_package_sha256'] = verifiedInvoicePackage($source);
+            $entry['visible_package_sha256'] = $status === 'fork-link' ? $entry['fork_package_sha256'] : null;
+        } catch (RuntimeException) {
+            $entry['error'] = 'package-mismatch';
+        }
         $bundle = $source.'/bundle';
         $entry['fork_bundle_sha256'] = bundleFingerprint($bundle);
         $pin = trim(file_get_contents(__DIR__.'/security/e-invoicing/bundle.sha256'));

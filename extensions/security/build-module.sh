@@ -19,7 +19,7 @@ pnpm install --frozen-lockfile --ignore-scripts
 pnpm run lint
 pnpm exec tsc --noEmit
 pnpm run build
-vendor/bin/phpunit
+vendor/bin/phpunit --fail-on-skipped --fail-on-incomplete --fail-on-empty-test-suite
 sdk="$root/vendor/bin/invoiceshelf-module"
 "$sdk" bundle "$PWD" --host-lock="$root/composer.lock" --composer="$composer"
 "$sdk" validate-package "$PWD"
