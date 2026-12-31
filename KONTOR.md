@@ -12,6 +12,8 @@ GitHub Actions are disabled for this fork. The workflow files are historical ref
 
 The [project ledger](extensions/TASK_LEDGER.md) tracks module scope, verification, limitations and previous decisions.
 
+Before every merge to kontor follow the [mandatory module checks](extensions/security/MODULES.md). A failed or incomplete check blocks the merge.
+
 ## Local verification
 
 Use a clean checkout with PHP 8.4 or 8.5 and Composer. Run `composer install`, then `vendor/bin/pest tests/Feature/Company/CompanyMailConfigurationControllerTest.php tests/Feature/Sales/MailDefaultsTest.php`. For isolated module tests see the [banking instructions](extensions/bank-reconciliation/README.md) and [studio instructions](extensions/template-editor/README.md).
