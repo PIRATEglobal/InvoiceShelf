@@ -1,0 +1,537 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "renderer": {
+      "const": 1
+    },
+    "document": {
+      "const": "invoice"
+    },
+    "mode": {
+      "enum": [
+        "neutral",
+        "full"
+      ]
+    },
+    "design": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 36,
+          "pattern": "\\S"
+        },
+        "title": {
+          "enum": [
+            "Rechnung"
+          ]
+        },
+        "layout": {
+          "enum": [
+            "Pur",
+            "Klar",
+            "Edition",
+            "Kontur",
+            "Nordlicht"
+          ]
+        },
+        "color": {
+          "type": "string",
+          "maxLength": 7,
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "font": {
+          "enum": [
+            "Inter, Arial, sans-serif",
+            "Georgia, serif",
+            "Verdana, sans-serif"
+          ]
+        },
+        "logoX": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "payment": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "thanks": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "fields": {
+          "type": "object",
+          "properties": {
+            "customer": {
+              "type": "boolean"
+            },
+            "project": {
+              "type": "boolean"
+            },
+            "reference": {
+              "type": "boolean"
+            },
+            "bank": {
+              "type": "boolean"
+            },
+            "bic": {
+              "type": "boolean"
+            },
+            "tax": {
+              "type": "boolean"
+            },
+            "register": {
+              "type": "boolean"
+            },
+            "contact": {
+              "type": "boolean"
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "order": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "address",
+              "title",
+              "items",
+              "period",
+              "subject",
+              "thanks",
+              "payment",
+              "note"
+            ]
+          },
+          "uniqueItems": true,
+          "maxItems": 8,
+          "allOf": [
+            {
+              "contains": {
+                "const": "address"
+              }
+            },
+            {
+              "contains": {
+                "const": "title"
+              }
+            },
+            {
+              "contains": {
+                "const": "items"
+              }
+            }
+          ]
+        },
+        "format": {
+          "type": "object",
+          "properties": {
+            "address": {
+              "type": "object",
+              "properties": {
+                "size": {
+                  "type": "integer",
+                  "minimum": 10,
+                  "maximum": 19
+                },
+                "gap": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 60
+                },
+                "align": {
+                  "enum": [
+                    "left",
+                    "right",
+                    "center"
+                  ]
+                },
+                "show": {
+                  "enum": [
+                    "always"
+                  ]
+                }
+              },
+              "required": [
+                "size",
+                "gap",
+                "align",
+                "show"
+              ],
+              "additionalProperties": false
+            },
+            "title": {
+              "type": "object",
+              "properties": {
+                "size": {
+                  "type": "integer",
+                  "minimum": 10,
+                  "maximum": 44
+                },
+                "gap": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 60
+                },
+                "align": {
+                  "enum": [
+                    "left",
+                    "right",
+                    "center"
+                  ]
+                },
+                "show": {
+                  "enum": [
+                    "always"
+                  ]
+                }
+              },
+              "required": [
+                "size",
+                "gap",
+                "align",
+                "show"
+              ],
+              "additionalProperties": false
+            },
+            "items": {
+              "type": "object",
+              "properties": {
+                "size": {
+                  "type": "integer",
+                  "minimum": 10,
+                  "maximum": 15
+                },
+                "gap": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 60
+                },
+                "align": {
+                  "enum": [
+                    "left",
+                    "right",
+                    "center"
+                  ]
+                },
+                "show": {
+                  "enum": [
+                    "always"
+                  ]
+                }
+              },
+              "required": [
+                "size",
+                "gap",
+                "align",
+                "show"
+              ],
+              "additionalProperties": false
+            },
+            "period": {
+              "type": "object",
+              "properties": {
+                "size": {
+                  "type": "integer",
+                  "minimum": 10,
+                  "maximum": 19
+                },
+                "gap": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 60
+                },
+                "align": {
+                  "enum": [
+                    "left",
+                    "right",
+                    "center"
+                  ]
+                },
+                "show": {
+                  "enum": [
+                    "always",
+                    "normal",
+                    "reverse"
+                  ]
+                }
+              },
+              "required": [
+                "size",
+                "gap",
+                "align",
+                "show"
+              ],
+              "additionalProperties": false
+            },
+            "subject": {
+              "type": "object",
+              "properties": {
+                "size": {
+                  "type": "integer",
+                  "minimum": 10,
+                  "maximum": 19
+                },
+                "gap": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 60
+                },
+                "align": {
+                  "enum": [
+                    "left",
+                    "right",
+                    "center"
+                  ]
+                },
+                "show": {
+                  "enum": [
+                    "always",
+                    "normal",
+                    "reverse"
+                  ]
+                }
+              },
+              "required": [
+                "size",
+                "gap",
+                "align",
+                "show"
+              ],
+              "additionalProperties": false
+            },
+            "thanks": {
+              "type": "object",
+              "properties": {
+                "size": {
+                  "type": "integer",
+                  "minimum": 10,
+                  "maximum": 19
+                },
+                "gap": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 60
+                },
+                "align": {
+                  "enum": [
+                    "left",
+                    "right",
+                    "center"
+                  ]
+                },
+                "show": {
+                  "enum": [
+                    "always",
+                    "normal",
+                    "reverse"
+                  ]
+                }
+              },
+              "required": [
+                "size",
+                "gap",
+                "align",
+                "show"
+              ],
+              "additionalProperties": false
+            },
+            "payment": {
+              "type": "object",
+              "properties": {
+                "size": {
+                  "type": "integer",
+                  "minimum": 10,
+                  "maximum": 19
+                },
+                "gap": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 60
+                },
+                "align": {
+                  "enum": [
+                    "left",
+                    "right",
+                    "center"
+                  ]
+                },
+                "show": {
+                  "enum": [
+                    "always",
+                    "normal",
+                    "reverse"
+                  ]
+                }
+              },
+              "required": [
+                "size",
+                "gap",
+                "align",
+                "show"
+              ],
+              "additionalProperties": false
+            },
+            "note": {
+              "type": "object",
+              "properties": {
+                "size": {
+                  "type": "integer",
+                  "minimum": 10,
+                  "maximum": 19
+                },
+                "gap": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 60
+                },
+                "align": {
+                  "enum": [
+                    "left",
+                    "right",
+                    "center"
+                  ]
+                },
+                "show": {
+                  "enum": [
+                    "always",
+                    "normal",
+                    "reverse"
+                  ]
+                }
+              },
+              "required": [
+                "size",
+                "gap",
+                "align",
+                "show"
+              ],
+              "additionalProperties": false
+            },
+            "logo": {
+              "type": "object",
+              "properties": {
+                "size": {
+                  "type": "integer",
+                  "minimum": 10,
+                  "maximum": 36
+                },
+                "gap": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 60
+                },
+                "align": {
+                  "enum": [
+                    "left",
+                    "right",
+                    "center"
+                  ]
+                },
+                "show": {
+                  "enum": [
+                    "always"
+                  ]
+                }
+              },
+              "required": [
+                "size",
+                "gap",
+                "align",
+                "show"
+              ],
+              "additionalProperties": false
+            },
+            "footer": {
+              "type": "object",
+              "properties": {
+                "size": {
+                  "type": "integer",
+                  "minimum": 10,
+                  "maximum": 19
+                },
+                "gap": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 60
+                },
+                "align": {
+                  "enum": [
+                    "left",
+                    "right",
+                    "center"
+                  ]
+                },
+                "show": {
+                  "enum": [
+                    "always"
+                  ]
+                }
+              },
+              "required": [
+                "size",
+                "gap",
+                "align",
+                "show"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "address",
+            "title",
+            "items",
+            "period",
+            "subject",
+            "thanks",
+            "payment",
+            "note",
+            "logo",
+            "footer"
+          ],
+          "additionalProperties": false
+        },
+        "language": {
+          "enum": [
+            "de",
+            "en",
+            "company"
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "title",
+        "layout",
+        "color",
+        "font",
+        "logoX",
+        "note",
+        "payment",
+        "thanks",
+        "fields",
+        "order",
+        "format"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "schema",
+    "renderer",
+    "document",
+    "mode",
+    "design"
+  ],
+  "additionalProperties": false
+}

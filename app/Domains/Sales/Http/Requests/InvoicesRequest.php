@@ -51,7 +51,10 @@ class InvoicesRequest extends FormRequest
             'sub_total' => 'numeric|required',
             'total' => 'numeric|max:999999999999|required',
             'tax' => 'required',
-            'template_name' => ['required', new PdfTemplateExists('invoice')],
+            // Retain a bound Studio revision on edit, never select one by name alone.
+            'template_name' => ['required', 'string', $this->isUpdate() && $this->route('invoice')?->template_name === 'studio' && $this->input('template_name') === 'studio'
+                ? Rule::in(['studio'])
+                : new PdfTemplateExists('invoice')],
             'payment_link' => ['nullable', 'string', 'max:'.InvoicePaymentLinks::MAX_LENGTH, new PaymentLink],
             'items' => 'required|array',
             'items.*' => 'required|max:255',

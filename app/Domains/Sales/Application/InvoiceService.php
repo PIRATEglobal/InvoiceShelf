@@ -17,12 +17,14 @@ use App\Domains\Sales\Models\Invoice;
 use App\Platform\Mail\Contracts\MailConfigurator;
 use App\Platform\Pdf\Application\PdfFilenameService;
 use App\Platform\Pdf\Facades\Pdf;
+use App\Platform\Pdf\Rendering\GotenbergPdfResponse;
 use App\Platform\Pdf\Rendering\PdfMetadata;
 use App\Platform\Pdf\Rendering\PdfTemplateUtils;
 use App\Platform\Pdf\Rendering\QrCode;
 use App\Support\MoneyConversion;
 use App\Support\PublicToken;
 use Carbon\Carbon;
+use GuzzleHttp\Psr7\Response;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\View;
 use Illuminate\Validation\ValidationException;
@@ -284,6 +286,12 @@ class InvoiceService implements InvoicePdfDataProvider
 
     public function getPdfData(Invoice $invoice): mixed
     {
+        if (($original = $invoice->originalPdfBytes()) !== null) {
+            $response = new GotenbergPdfResponse(new Response(200, [], $original));
+
+            return request()->has('preview') ? $response->stream() : $response;
+        }
+
         $taxes = collect();
 
         if ($invoice->tax_per_item === 'YES') {
@@ -313,6 +321,11 @@ class InvoiceService implements InvoicePdfDataProvider
         $invoice->loadMissing(['relatedInvoice', 'creditNotes']);
 
         $company = Company::find($invoice->company_id);
+        $hybrid = $invoice->requiresHybridPdf();
+        if ($hybrid || strtoupper((string) $company->address?->country?->code) === 'DE') {
+            abort_unless($invoice->customer && InvoiceRecipient::complete($invoice->customer), 422, 'Missing or conflicting billing recipient or incomplete billing address.');
+        }
+
         $language = CompanySetting::getSetting('language', $company->id);
         // Scoped to this document's company: the definitions become column
         // headers on the rendered page, so an unscoped lookup would print one
@@ -377,6 +390,12 @@ class InvoiceService implements InvoicePdfDataProvider
         // attachment, archive) renders through here, so a module's e-invoice
         // XML reaches all of them or none.
         $attachment = $this->pdfAttachments->forInvoice($invoice->company_id, $invoice->id);
+
+        if ($hybrid) {
+            abort_if($attachment === null, 409, 'E-invoice XML or compatible PDF renderer unavailable.');
+
+            return Pdf::loadView($templatePath, $metadata, null, $attachment);
+        }
 
         if ($attachment === null) {
             return Pdf::loadView($templatePath, $metadata);
@@ -473,6 +492,8 @@ class InvoiceService implements InvoicePdfDataProvider
 
             $this->customFieldValueWriter->attach($newInvoice, $customFields);
         }
+
+        event('invoiceshelf.invoice.cloned', [$invoice, $newInvoice]);
 
         return $newInvoice;
     }

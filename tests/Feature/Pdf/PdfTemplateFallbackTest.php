@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\View;
 use Laravel\Sanctum\Sanctum;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 use function Pest\Laravel\get;
 
@@ -105,4 +106,24 @@ test('every seeded document has a template that resolves', function () {
 
     expect(Invoice::pluck('template_name')->unique()->filter()->all())->each->toBeIn($invoices);
     expect(Estimate::pluck('template_name')->unique()->all())->each->toBeIn($estimates);
+});
+
+test('a missing studio invoice stops preview and PDF even without either module', function () {
+    Storage::fake('pdf_templates');
+    View::replaceNamespace('pdf_templates', Storage::disk('pdf_templates')->path(''));
+    View::getFinder()->flush();
+    $invoice = Invoice::factory()->hasItems(1)->create([
+        'company_id' => $this->company->id,
+        'template_name' => 'studio',
+    ]);
+    $url = "/invoices/pdf/{$invoice->unique_hash}";
+    get($url.'?preview')->assertStatus(409);
+    get($url)->assertStatus(409);
+    expect(fn () => PdfTemplateUtils::resolveView('invoice', 'studio'))
+        ->toThrow(HttpException::class, 'Studio invoice template unavailable.');
+    expect(PdfTemplateUtils::resolveView('invoice', 'studio-missing', 'invoice1'))->toBe('app.pdf.invoice.invoice1')
+        ->and(PdfTemplateUtils::resolveView('estimate', 'studio', 'estimate1'))->toBe('app.pdf.estimate.estimate1');
+    Storage::disk('pdf_templates')->put('invoice/studio.blade.php', '<p>Recovered</p>');
+    View::getFinder()->flush();
+    expect(PdfTemplateUtils::resolveView('invoice', 'studio', 'invoice1'))->toBe('pdf_templates::invoice.studio');
 });

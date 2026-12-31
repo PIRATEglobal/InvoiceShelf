@@ -1,11 +1,13 @@
 <?php
 
 use App\Domains\Accounts\Models\Company;
+use App\Domains\Accounts\Models\CompanySetting;
 use App\Domains\Accounts\Models\User;
 use App\Domains\Sales\Models\Invoice;
 use Illuminate\Support\Facades\Artisan;
 use InvoiceShelf\Modules\Contracts\Host\InvoiceDocumentReader;
 use InvoiceShelf\Modules\Documents\Data\InvoiceDocument;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\Support\InvoiceDocumentScenario;
 
 /**
@@ -116,3 +118,36 @@ test('the seller reads on its own, for checks made before any invoice exists', f
         ->and($seller->address?->countryCode)->toBe('DE')
         ->and($this->reader->seller(999999))->toBeNull();
 });
+
+test('buyer requires a consistent explicit billing name independent of shipping and display', function () {
+    $customer = $this->invoice->customer;
+    $customer->forceFill(['name' => 'Alias'])->save();
+    $customer->shippingAddress()->create(['name' => 'Warehouse', 'type' => 'shipping']);
+    $read = fn () => $this->reader->invoiceDocument($this->company->id, $this->invoice->id)->buyer;
+    expect($read()->name)->toBe('Muster GmbH');
+    foreach (['Other GmbH', ' ', null] as $name) {
+        $customer->billingAddress()->update(['name' => $name]);
+        expect($read()->name)->toBe('');
+    }
+    $customer->billingAddress()->delete();
+    expect($read()->name)->toBe('');
+});
+
+test('invoice notes and billing block never print a display alias', function () {
+    $this->invoice->customer->forceFill(['name' => 'Internal alias'])->save();
+    CompanySetting::setSettings(['invoice_billing_address_format' => '{CONTACT_DISPLAY_NAME}<p>{BILLING_ADDRESS_NAME}</p>'], $this->company->id);
+    $block = $this->invoice->getCustomerBillingAddress();
+    expect(substr_count($block, 'Muster GmbH'))->toBe(1)
+        ->and($block)->not->toContain('Internal alias')
+        ->and($this->invoice->getNotes())->toContain('Muster GmbH')->not->toContain('Internal alias');
+});
+
+test('missing billing recipient blocks German PDF rendering', function () {
+    $this->invoice->customer->billingAddress()->update(['name' => '']);
+    $this->invoice->fresh()->getPDFData();
+})->throws(HttpException::class, 'Missing or conflicting billing recipient');
+
+test('enabled hybrid invoices cannot silently become ordinary PDFs', function () {
+    CompanySetting::setSettings(['module.e-invoicing.enabled' => 'YES'], $this->company->id);
+    $this->invoice->getPDFData();
+})->throws(HttpException::class, 'E-invoice XML or compatible PDF renderer unavailable.');

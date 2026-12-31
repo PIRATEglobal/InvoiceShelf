@@ -1,0 +1,740 @@
+<div class="te" @click.capture="rememberInvoker" :style="{ '--accent': d.color }" @focusout="historyKey = ''">
+  <component is="style">{{ css }}</component>
+  <header>
+    <template v-if="comparison">
+      <label>Design vergleichen <select ref="compareSelect" :value="comparison.layout" @change="compare(styles.find(x=>x.layout===$event.target.value))">
+        <option v-for="style in styles" :value="style.layout">{{style.layout}}</option>
+      </select></label>
+      <div class="spacer"></div>
+      <button class="stroke" @click="previewMode">Zurück zum Entwurf</button>
+      <button class="primary" @click="preset(styles.find(x=>x.layout===comparison.layout))">Als Kopie verwenden</button>
+    </template>
+    <template v-else>
+    <button ref="home" class="home" @click="open('list')" title="Alle Vorlagen"><Icon name="grid" /> Vorlagen</button
+    ><span class="slash" aria-hidden="true">/</span>
+    <button class="docname" @click="open('name')" title="Vorlage umbenennen">
+      {{ d.name || 'Unbenannt' }}<Icon name="edit" />
+    </button>
+    <button v-if="remote && !preview" class="stroke location" @click="open('storage')">Speicherort</button>
+    <span class="saved" role="status">{{ status }}{{ remote && current.link ? ' · Basis Firma V'+current.link.revision : '' }}</span>
+    <div class="spacer"></div>
+    <template v-if="!preview">
+      <button
+        class="square"
+        :aria-label="'Rückgängig' + (undoName ? ' · ' + undoName : '')"
+        :title="
+          undoName ? 'Rückgängig · ' + undoName + ' (⌘/Strg Z)' : 'Keine Änderung zum Rückgängigmachen'
+        "
+        :disabled="!past.length"
+        @click="undo(false)"
+      >
+        <Icon name="undo" />
+      </button>
+      <button
+        class="square"
+        :aria-label="'Wiederholen' + (redoName ? ' · ' + redoName : '')"
+        :title="redoName ? 'Wiederholen · ' + redoName : 'Nichts zu wiederholen'"
+        :disabled="!future.length"
+        @click="undo(true)"
+      >
+        <Icon name="redo" />
+      </button>
+      <button
+        class="square history"
+        title="Versionen vergleichen und wiederherstellen"
+        aria-label="Versionen"
+        @click="open('versions')"
+      >
+        <Icon name="clock" />
+      </button>
+      <button class="stroke" @click="previewMode"><Icon name="eye" />Vorschau</button>
+      <button class="primary" @click="open('review')">
+        Prüfen<span class="count" v-if="errors.length">{{ errors.length }}</span>
+      </button>
+    </template>
+    <template v-else
+      ><button class="stroke" @click="previewMode"><Icon name="back" />Bearbeiten</button
+      ><button class="stroke" v-if="remote && !company.emptyProfile && ['Pur','Klar','Edition'].includes(d.layout)" :disabled="!!draftErrors.length" @click="serverPreview">PDF-Muster</button>
+      <button class="primary" @click="print" :disabled="!!errors.length">
+        <Icon name="print" />Browserdruck
+      </button></template
+    >
+    </template>
+  </header>
+  <div class="work" :class="{ preview }">
+    <div class="canvas">
+      <div class="tools">
+        <div class="scenario">
+          <Icon name="data" /><span>Testfall</span>
+          <select
+            aria-label="Testfall"
+            :value="scenario"
+            @change="scenario = $event.target.value; clear(); fit(); $refs.stage.scrollTop = 0"
+          >
+            <option v-for="(label, key) in scenarios" :value="key">{{ label }}</option>
+          </select>
+        </div>
+        <button
+          v-if="!preview"
+          class="fields"
+          :aria-pressed="fieldView"
+          @click="fieldView = !fieldView; fit()"
+          title="Platzhalter statt Beispielwerten anzeigen"
+        >
+          <b aria-hidden="true">{ }</b> Feldnamen
+        </button>
+        <div class="spacer"></div>
+        <div class="zoom">
+          <button
+            aria-label="Verkleinern"
+            @click="zoom -= 10; fit()"
+            :disabled="zoom <= 60"
+          >
+            <Icon name="minus" /></button
+          ><button
+            title="An Breite anpassen"
+            @click="zoom = 100; fit()"
+          >
+            {{ zoom }} %</button
+          ><button
+            aria-label="Vergrößern"
+            @click="zoom += 10; fit()"
+            :disabled="zoom >= 150"
+          >
+            <Icon name="plus" />
+          </button>
+        </div>
+      </div>
+      <div class="notice" role="alert" v-if="storageDamaged">Gespeicherte Daten nicht lesbar. Sie bleiben unverändert. Neue Änderungen bitte exportieren.</div>
+      <div class="notice" role="alert" v-else-if="conflict">
+        Anderer Stand erkannt. Änderungen bitte vor dem Neuladen exportieren. <button @click="open('transfer')">Export öffnen</button>
+      </div>
+      <div class="notice" role="alert" v-else-if="storageError">{{storageError}}</div>
+      <div class="notice" role="status">
+        {{ fieldView && !preview ? 'Blau markierte Felder füllt InvoiceShelf aus.' : sourceNotice }}
+        <button v-if="!preview" @click="open('data')">Details</button>
+      </div>
+      <div v-if="toast" class="toast" role="status">{{ toast }}</div>
+      <div ref="stage" class="stage" @click.self="clear">
+        <article
+          v-for="(page, p) in pages"
+          :key="p" :data-layout="d.layout"
+          :style="{ zoom: scale, fontFamily: d.font }"
+          @click.self="clear"
+        >
+          <div
+            class="letterhead"
+            :style="{ ...style('logo'), '--position': d.logoX + '%' }"
+            @pointerdown="logoStart"
+            @pointermove="logoMove"
+            @lostpointercapture="dragLogo = null"
+            :class="{ picked: selected === 'logo' }"
+            :tabindex="preview ? -1 : 0"
+            @keydown.enter="choose('logo')" @keydown.space.prevent="choose('logo')"
+            @click="choose('logo')"
+            :role="preview ? null : 'button'"
+            aria-label="Logo gestalten"
+          >
+            <span class="brand" :class="{wordmark:!company.demo && (!company.logo||logoFailed)}" :title="company.demo?'Musterlogo · später aus dem Unternehmensprofil':company.name">
+              <template v-if="fieldView && !preview"><mark>Firmenlogo</mark></template>
+              <template v-else-if="company.demo"><i></i>NORD</template>
+              <img v-else-if="company.logo && !logoFailed" @error="logoFailed=true; fit()" @load="fit()" :src="company.logo" :alt="company.name" style="height:1.5em;max-width:100%;object-fit:contain">
+              <template v-else>{{company.name||'Firmenname fehlt'}}</template>
+            </span>
+          </div>
+          <template v-for="block in page" :key="block.k">
+            <div
+              class="block"
+              :class="{
+                picked: selected === block.k,
+                over: drop === block.k,
+                dragging: drag === block.k,
+                variable: sources[block.k],
+              }"
+              :style="style(block.k)"
+              :data-block="block.k"
+              :role="preview ? null : 'button'"
+              :aria-label="labels[block.k]"
+              :tabindex="preview ? -1 : 0"
+              @click="choose(block.k)"
+              @keydown.enter.self="choose(block.k)"
+              @keydown.space.prevent.self="choose(block.k)"
+              @dragover.prevent="drop = block.k"
+              @drop.prevent="reorder(drag, block.k)"
+            >
+              <button
+                v-if="!preview"
+                class="handle"
+                draggable="true"
+                :aria-label="labels[block.k] + ' verschieben'"
+                title="Ziehen oder mit den Pfeiltasten verschieben"
+                @click.stop="choose(block.k)"
+                @keydown.up.prevent="move(block.k, -1,true)"
+                @keydown.down.prevent="move(block.k, 1,true)"
+                @dragstart="drag = block.k; $event.dataTransfer.setData('text/plain', drag)"
+                @dragend="drag = drop = ''"
+              >
+                <span></span>
+              </button>
+              <div v-if="block.k === 'address'" class="recipient">
+                <div>
+                  <div class="cap">{{ printed('Rechnung an') }}</div>
+                  <template v-if="fieldView && !preview"
+                    ><mark>Firma</mark><br /><mark>Straße und Hausnummer</mark><br /><mark
+                      >PLZ und Ort</mark
+                    ></template
+                  >
+                  <template v-else
+                    ><strong>{{ demo }}</strong
+                    ><br />Beispielweg 12<br />{{reverse?"10111 Tallinn · Estland":"50667 Köln"}}</template
+                  >
+                  <div v-if="reverse">{{ printed('USt-IdNr.') }} {{fieldView&&!preview?'Kunde':'EE XXX XXX XXX'}}</div>
+                </div>
+                <div class="meta">
+                  <div
+                    v-for="(v, key) in {
+                      'Rechnungsnr.': 'RE-001',
+                      Datum: '31.12.2026', ...d.fields.customer?{'Kundennr.':'K-102'}:{}, ...d.fields.reference?{'Bestellnr.':'PO-42'}:{}, ...d.fields.project?{Projekt:'Atelier'}:{},
+                      ...(d.layout==='Klar'?{}:{'Fällig am': '14.01.2027'}),
+                    }"
+                  >
+                    <span v-if="!fieldView || preview">{{ printed(key) }}</span
+                    ><mark v-if="fieldView && !preview">{{ key === 'Datum' ? 'Rechnungsdatum' : key === 'Fällig am' ? 'Fälligkeitsdatum' : key==='Rechnungsnr.'?'Rechnungsnummer':key }}</mark
+                    ><strong v-else>{{ v }}</strong>
+                  </div>
+                </div>
+              </div>
+              <h1 v-else-if="block.k === 'title'">{{ printed('Rechnung') }}</h1>
+              <strong v-else-if="block.k==='subject'"><mark v-if="fieldView&&!preview">Betreff</mark><template v-else>{{ printed('Konzeption und Beratung · Dezember 2026') }}</template></strong>
+              <div v-else-if="block.k === 'period'">
+                {{ printed('Leistungszeitraum') }} <mark v-if="fieldView && !preview">Von – bis</mark
+                ><span v-else>01.12. – 31.12.2026</span>
+              </div>
+              <template v-else-if="block.k === 'items'">
+                <table>
+                  <thead v-if="!fieldView || preview">
+                    <tr>
+                      <th>{{ printed('Leistung') }}</th>
+                      <th>{{ printed('Menge') }}</th>
+                      <th>{{ printed('Einzelpreis') }}</th>
+                      <th>{{ printed('Betrag') }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="(r, j) of block.rows" :key="j">
+                      <template v-if="fieldView && !preview"
+                        ><td v-for="field in ['Leistung', 'Menge', 'Einzelpreis', 'Betrag']">
+                          <mark>{{ field }}</mark>
+                        </td></template
+                      ><template v-else
+                        ><td>{{ printed(r.label) }}</td>
+                        <td>{{ r.qty }}</td>
+                        <td>{{ money(r.price) }}</td>
+                        <td>{{ money(r.price * r.qty) }}</td></template
+                      >
+                    </tr>
+                  </tbody>
+                </table>
+                <template v-if="block.last"
+                  ><div class="totals">
+                    <div
+                      v-for="(v, k) in {
+                        Netto: total,
+                        ...(reverse?{}:{'Umsatzsteuer 19 %':total*0.19}),
+                        Gesamtbetrag: total * (reverse ? 1 : 1.19),
+                      }"
+                    >
+                      <span class="due" v-if="d.layout==='Klar' && k==='Gesamtbetrag'"><mark v-if="fieldView&&!preview">Fälligkeitsdatum</mark><template v-else>{{ printed('Fällig am') }} <b>14.01.2027</b></template></span>
+                      <span v-if="!fieldView || preview">{{ printed(k) }}</span
+                      ><mark v-if="fieldView && !preview">{{ k.startsWith('Umsatz') ? 'Steuersatz und Betrag' : k }}</mark
+                      ><span v-else>{{ money(v) }}</span>
+                    </div>
+                  </div>
+                  <p v-if="reverse">
+                    {{ printed('Steuerschuldnerschaft des Leistungsempfängers (Reverse Charge)') }}
+                  </p></template
+                >
+              </template>
+              <div v-else>{{ printed(d[block.k]) || 'Text hinzufügen' }}</div>
+            </div>
+          </template>
+          <footer
+            @click="choose('footer')"
+            @keydown.enter="choose('footer')" @keydown.space.prevent="choose('footer')"
+            :role="preview ? null : 'button'"
+            :tabindex="preview ? -1 : 0"
+            :class="{ picked: selected === 'footer' }"
+            :style="style('footer')"
+          >
+            <template v-if="fieldView&&!preview"><mark>Firma · Anschrift<br>{{company.vat?"USt-IdNr.":"Steuernummer"}}</mark><mark>Kontoinhaber · IBAN<br>{{ printed('Verwendungszweck') }}</mark></template>
+            <template v-else>
+              <span><b>{{company.name||'Firmenname fehlt'}}</b><br>{{[company.street,company.city,company.country].filter(Boolean).join(' · ')||'Anschrift fehlt'}}
+              <template v-if="company.vat"><br>{{ printed('USt-IdNr.') }} {{company.vat}}</template>
+              <template v-if="company.tax && (d.fields.tax||!company.vat)"><br>{{ printed('Steuernr.') }} {{company.tax}}</template>
+              <template v-if="d.fields.register&&company.register"><br>{{company.register}}</template>
+              <template v-if="d.fields.contact&&company.contact"><br>{{company.contact}}</template></span>
+              <span><b>{{ printed('Überweisung an') }} {{company.name||'–'}}</b><br>IBAN {{scenario==='missing'?'fehlt':company.iban||'nicht verfügbar'}}
+              <br><template v-if="d.fields.bank&&company.bank">{{company.bank}} · </template>{{ printed('Verwendungszweck') }} RE-001
+              <template v-if="d.fields.bic&&company.bic"><br>BIC {{company.bic}}</template></span>
+            </template>
+            <span>Muster<br><template v-if="p>0">RE-001<br></template>{{ p + 1 }} / {{ pages.length }}</span>
+          </footer>
+        </article>
+      </div>
+      <div class="mobilebar" v-if="!preview">
+        <button @click="go('design')">Design</button><button @click="go('add')">+ Einfügen</button
+        ><button @click="open('versions')">Versionen</button>
+      </div>
+    </div>
+    <aside v-if="!preview" :class="{ drawer }">
+      <div class="tabs">
+        <button @click="go('design')" :aria-pressed="panel === 'design'">
+          <Icon name="layers" />Design
+        </button>
+        <button @click="go('add')" :aria-pressed="panel === 'add'"><Icon name="plus" />Einfügen</button>
+        <button v-if="drawer" class="square dismiss" aria-label="Seitenleiste schließen" @click="clear">
+          <Icon name="close" />
+        </button>
+      </div>
+      <div class="inside">
+        <template v-if="panel === 'design'">
+          <h2>Vorlagendesign</h2>
+          <p>Klicke auf einen Bereich im Blatt. Am Griff kannst du ihn verschieben.</p>
+          <section>
+            <label>Dokumentsprache
+              <select :value="d.language || 'de'" @change="set('language',$event.target.value)">
+                <option value="de">Deutsch</option><option value="en">English</option>
+                <option value="company">Unternehmenssprache</option>
+              </select>
+            </label>
+            <p v-if="d.language && d.language!=='de'">Eigene Texte bleiben erhalten. Bitte prüfe sie in der Vorschau.</p>
+            <h3>Akzentfarbe</h3>
+            <div class="swatches">
+              <button
+                v-for="(c, i) in colors"
+                :key="c"
+                :style="{ background: c }"
+                :aria-label="['Tannengrün', 'Blau', 'Violett', 'Ziegelrot', 'Schiefer'][i]"
+                :aria-pressed="d.color === c"
+                @click="set('color', c)"
+              >
+                <Icon v-if="d.color === c" name="check" />
+              </button>
+            </div>
+            <label class="custom"
+              ><input
+                type="color"
+                aria-label="Eigene Akzentfarbe"
+                :value="d.color"
+                @input="set('color', $event.target.value, true)"
+              /><span>{{ d.color.toUpperCase() }}</span
+              ><span>Ändern</span></label
+            >
+            <label
+              >Schriftart<select :value="d.font" @change="set('font', $event.target.value)">
+                <option value="Inter, Arial, sans-serif">Arial · Klar</option>
+                <option value="Georgia, serif">Georgia · Klassisch</option>
+                <option value="Verdana, sans-serif">Verdana · Weit</option>
+              </select></label
+            >
+          </section>
+          <section>
+            <h3>Firmenlogo</h3>
+            <p v-if="company.demo">NORD ist ein Musterlogo. Im Einsatz erscheint hier das Logo des aktiven Unternehmens.</p>
+            <p v-else>{{company.name}} · Unternehmensprofil</p><button class="stroke" @click="choose('logo')">Größe und Position</button>
+          </section>
+          <section v-if="hidden.length">
+            <h3>Ausgeblendet</h3>
+            <button v-for="k in hidden" @click="choose(k)">{{ labels[k] }} <Icon name="edit" /></button>
+          </section>
+          <section>
+            <h3>Lokaler Prototyp</h3>
+            <p>{{company.demo?'Lokaler Entwurf mit Musterdaten.':'Unternehmensprofil · '+company.name+' · Änderungen werden zunächst lokal gespeichert.'}}</p>
+          </section>
+        </template>
+        <template v-if="panel === 'add'"
+          ><h2>Baustein einfügen</h2>
+          <p>Der Betreff steht unter der Dokumentart. Weitere Bausteine kannst du frei anordnen.</p>
+          <section>
+            <button class="addcard" v-for="k in extras" @click="add(k)">
+              <Icon :name="sources[k] ? 'data' : 'file'" /><span
+                >{{ labels[k] }}<small>{{ sources[k] ? 'Aus der Rechnung' : 'Vorlagentext' }}</small></span
+              ><Icon name="plus" />
+            </button>
+            <p v-if="!extras.length">Alle verfügbaren Bausteine sind auf dem Blatt.</p>
+          </section>
+          <section>
+            <h3>Weitere Felder</h3>
+            <p>Aus Beleg und Unternehmensprofil</p>
+            <label class="opt" v-for="(label,id) in optional" v-show="['reference','project','customer'].includes(id)||company[id]"><input type="checkbox" :checked="!!d.fields[id]" @change="toggle(id)">{{label}}</label>
+            <p>Bei Überweisung bleibt die IBAN sichtbar. Im EU-Beispiel mit Reverse Charge erscheinen beide USt-IDs.</p>
+          </section><section><h3>Textbibliothek</h3>
+            <button class="addcard" @click="open('library')"><Icon name="layers" />Text auswählen</button>
+          </section>
+        </template>
+        <template v-if="panel === 'block' && fmt"
+          ><h2>{{ labels[selected] }}</h2>
+          <p class="hint" v-if="selected==='title'">„Rechnung“ folgt der Belegart. Für eine eigene Überschrift nutze den Betreff unter „Einfügen“.<span v-if="d.legacyTitle"> Bisheriger Titel „{{d.legacyTitle}}“</span></p>
+          <p class="hint" v-else-if="selected==='logo'"><span v-if="company.demo">NORD ist das Musterlogo. </span>Das Firmenlogo kommt aus dem Unternehmensprofil. Du kannst es hier skalieren und verschieben.</p>
+          <p class="hint" v-else-if="sources[selected]">
+            <strong><Icon name="data" />Dynamisches Feld</strong>{{ sources[selected]
+            }}<span v-if="selected === 'address'">. Nummer, Datum und Fälligkeit aus dem Beleg</span>. Hier
+            änderst du die Darstellung.
+          </p>
+          <template v-else
+            ><p>Dieser Text gehört zur Vorlage und erscheint auf jeder Rechnung.</p>
+            <label
+              >Vorlagentext<textarea
+                :value="d[selected]"
+                maxlength="300"
+                @input="set(selected, $event.target.value, true)"
+              ></textarea>
+            </label>
+
+          </template>
+          <section v-if="d.order.includes(selected) && visible(selected)">
+            <h3>Verschieben</h3>
+            <p v-if="visibleOrder[0]===selected" class="hint">Dieser Baustein steht bereits ganz oben.</p>
+            <p v-else-if="visibleOrder.at(-1)===selected" class="hint">Dieser Baustein steht bereits ganz unten.</p>
+            <div class="actions">
+              <button class="stroke" @click="move(selected, -1)" :disabled="visibleOrder[0] === selected">
+                <Icon name="up" />Hoch</button
+              ><button
+                class="stroke"
+                @click="move(selected, 1)"
+                :disabled="visibleOrder.at(-1) === selected"
+              >
+                <Icon name="down" />Runter
+              </button>
+            </div>
+          </section>
+          <section>
+            <h3>Darstellung</h3>
+            <label
+              >{{selected==='logo'?'Logogröße':'Schriftgröße'}} <output>{{ fmt.size }} px</output
+              ><input
+                type="range"
+                min="10"
+                :max="selected === 'title' ? 44 : selected === 'logo' ? 36 : selected === 'items' ? 15 : 19"
+                :value="fmt.size"
+                @input="format('size', +$event.target.value, true)"
+            /></label>
+            <div
+              v-if="(!sources[selected] && selected !== 'logo') || ['title','subject','period'].includes(selected)"
+              class="actions"
+            >
+              <button
+                v-for="(pos, n) in ['left', 'center', 'right']"
+                :aria-pressed="fmt.align === pos"
+                :aria-label="['Links', 'Mittig', 'Rechts'][n]"
+                @click="format('align', pos)"
+              >
+                <Icon :name="pos" />
+              </button>
+            </div>
+            <label v-if="selected === 'logo'"
+              >Position im Briefkopf <output>{{ d.logoX }} %</output
+              ><input
+                type="range"
+                min="0"
+                max="100"
+                :value="d.logoX"
+                @input="set('logoX', +$event.target.value, true)"
+            /></label>
+            <label v-if="!['footer', 'logo'].includes(selected)"
+              >Abstand oben <output>{{ fmt.gap }} px</output
+              ><input
+                type="range"
+                min="0"
+                max="60"
+                :value="fmt.gap"
+                @input="format('gap', +$event.target.value, true)"
+            /></label>
+          </section>
+          <template v-if="['subject','payment', 'thanks', 'period', 'note'].includes(selected)"
+            ><section>
+              <label
+                >Wenn-dann-Regel<select
+                  :value="fmt.show"
+                  @change="format('show', $event.target.value); fit()"
+                >
+                  <option value="always">
+                    {{ selected === 'period' ? 'Wenn Zeitraum vorhanden' : 'Immer' }}
+                  </option>
+                  <option value="reverse">Bei Reverse Charge anzeigen</option>
+                  <option value="normal">Bei regulärer Steuer anzeigen</option>
+                </select></label
+              >
+              <p v-if="!visible(selected)">Im aktuellen Beispiel ausgeblendet.</p>
+            </section>
+            <button class="danger" @click="remove">Aus Vorlage entfernen</button></template
+          ></template
+        >
+      </div>
+      <div class="bottom">
+        <span :class="{ bad: errors.length }">{{
+          errors.length ? 'Prüfung erforderlich' : 'Entwurf'
+        }}</span
+        ><span>A4 · {{ pages.length }} {{ pages.length === 1 ? 'Seite' : 'Seiten' }}</span>
+      </div>
+    </aside>
+  </div>
+
+  <dialog :class="{pdfDialog:dialog==='pdf'}" ref="modal"  aria-labelledby="modal-heading" @cancel.prevent="!pending && close()">
+    <button :disabled="pending" aria-label="Schließen" class="square close" @click="close"><Icon name="close" /></button>
+    <template v-if="dialog==='pdf'">
+      <h2 tabindex="-1" id="modal-heading">PDF-Muster · {{d.layout}}</h2>
+      <p>{{scenarios[scenario]}} · Testempfänger und Testbeträge. Schrift und Umbrüche können von der Arbeitsansicht abweichen.</p>
+      <p v-if="remoteError" class="bad" role="alert">{{remoteError}}</p>
+      <template v-else-if="pdfUrl">
+        <a :href="pdfUrl" download="Muster.pdf">Muster-PDF herunterladen</a>
+        <iframe :src="pdfUrl" title="PDF-Muster aus InvoiceShelf"></iframe>
+      </template>
+      <p v-else role="status">PDF wird in InvoiceShelf erstellt …</p>
+    </template>
+    <template v-if="dialog === 'data'"
+      ><h2 id="modal-heading" tabindex="-1">Was steht später auf der Rechnung?</h2>
+      <p>
+        {{sourceNotice}}
+      </p>
+      <section>
+        <h3>Absender und Zahlungsdaten</h3>
+        <p v-if="company.demo">Nordlicht Studio ist eine Musterfirma. Logo, Adresse, Steuerangaben und Bankdaten sind erfunden.</p>
+        <p v-else>Firmenname, Anschrift, Steuerangaben und Logo kommen aus dem aktiven Unternehmensprofil. Ohne Logo erscheint der Firmenname. Bankdaten übernimmt das Studio aus E-Invoicing, sofern du darauf zugreifen darfst. Fehlende Angaben werden nicht mit Testdaten ergänzt.</p>
+      </section>
+      <section>
+        <h3>Aus der Rechnung</h3>
+        Adresse, Nummer, Datum, Leistungszeitraum, Positionen, Steuer und Summen kommen aus dem jeweiligen
+        Beleg. Das Umschalten ändert keine Rechnung.
+      </section>
+      <section>
+        <h3>Aus der Vorlage</h3>
+        Du bestimmst Layout, Farben, Überschriften und Texte. Feldnamen zeigen dir die Platzhalter auf dem
+        Blatt.
+      </section>
+      <button
+        class="primary"
+        @click="fieldView = true; close(); fit()"
+      >
+        Feldnamen zeigen
+      </button></template
+    >
+    <template v-if="dialog === 'list'"
+      ><h2 id="modal-heading" tabindex="-1">Meine Vorlagen</h2>
+      <p>Mit einem Design starten · Auswahl erstellt eine eigene Kopie</p>
+      <div class="cards curated"><button class="mini preset" v-for="style in styles" @click="preset(style)" :aria-label="style.layout">
+        <span :data-layout="style.layout" :style="{color:style.color,fontFamily:style.font}"><b><img v-if="company.logo" :src="company.logo" :alt="company.name" style="max-width:100%;height:18px"><template v-else>{{company.demo?'NORD':company.name}}</template></b><strong>Rechnung</strong><i></i></span>{{style.layout}}<small>{{ {Pur:'Schwarz-Weiß',Klar:'Zahlungsübersicht',Edition:'Serifenschrift'}[style.layout] }}</small>
+      </button></div>
+      <button class="stroke" @click="compare(styles[0])">Designs vergleichen</button>
+      <button class="stroke" v-if="remote" @click="companyDrafts()">Unternehmensentwürfe</button>
+      <h3>Lokale Entwürfe auf diesem Gerät</h3>
+      <input
+        placeholder="Vorlage suchen"
+        aria-label="Suchen"
+        :value="query"
+        @input="query = $event.target.value"
+      />
+      <div class="cards">
+        <button class="mini" v-for="t in match" @click="switchDoc(t.i)">
+          <span :data-layout="t.draft.layout" :style="{ color: t.draft.color,fontFamily:t.draft.font }"
+            ><b><img v-if="company.logo" :src="company.logo" :alt="company.name" style="max-width:100%;height:18px"><template v-else>{{company.demo?'NORD':company.name}}</template></b
+            ><strong>{{ t.draft.title }}</strong
+            ><i></i></span
+          >{{ t.draft.name }}<small>Lokal · Version {{ t.versions[0].n }}{{ t.link?' · Unternehmensstand '+t.link.revision:'' }}</small>
+        </button>
+      </div>
+      <p v-if="!match.length">Keine passende Vorlage gefunden.</p>
+      <button class="primary" @click="open('new')"><Icon name="plus" />Neue Vorlage</button>
+      <button class="stroke" @click="open('transfer')">Import und Export</button></template
+    >
+    <template v-if="dialog==='storage'">
+      <h2 id="modal-heading" tabindex="-1">Speicherort</h2>
+      <h3>Dieser Browser</h3>
+      <p>{{status}} · Letzte lokale Version {{versions[0].n}}</p>
+      <h3>{{company.emptyProfile?'Aktives Unternehmen':company.name}}</h3>
+      <p v-if="current.link">Arbeitskopie von Unternehmensversion {{current.link.revision}}. {{companyDifference}}</p>
+      <p v-else>Dieser Entwurf ist nur lokal verfügbar.</p>
+      <p v-if="!company.canEditDrafts">Du kannst Unternehmensentwürfe öffnen, aber nicht speichern.</p>
+      <p v-else-if="conflict || storageDamaged || !d.name.trim()" role="alert">Bitte vor dem Speichern den Namen und den lokalen Speicherstatus prüfen.</p>
+      <button class="stroke" v-if="remote && company.canEditDrafts" :disabled="conflict||storageDamaged||!d.name.trim()" @click="open('share')">Als Unternehmensentwurf speichern …</button>
+      <button class="stroke" @click="companyDrafts()">Unternehmensentwürfe</button>
+    </template>
+    <template v-if="dialog==='shared'">
+      <h2 id="modal-heading" tabindex="-1">Unternehmensentwürfe</h2>
+      <p>{{company.emptyProfile?'Unternehmensprofil ohne Namen':company.name}} · Beim Öffnen entsteht eine lokale Arbeitskopie. Deine bisherigen Entwürfe bleiben erhalten.</p>
+      <p v-if="pending" role="status">Wird geladen …</p>
+      <p v-else-if="remoteError" class="bad" role="alert">{{remoteError}}</p>
+      <p v-else-if="!remoteList.length">Noch keine Entwürfe im Unternehmen gespeichert.</p>
+      <section v-for="item in remoteList" :key="item.draft_id">
+        <button class="addcard" :disabled="pending" @click="companyDrafts('load',item)">{{item.name}} · Version {{item.revision}}</button>
+        <button class="stroke" v-if="company.canPublish" :disabled="pending" @click="publishAction('review',item)">Freigabe prüfen</button>
+        <button class="stroke" v-if="company.canApply" :disabled="pending" @click="publishAction('targets',item)">Veröffentlichte Version zuordnen</button>
+        <button class="stroke" v-if="item.revision>1"  :disabled="pending" @click="companyDrafts('history',item)">Frühere Version öffnen</button>
+      </section>
+    </template>
+    <template v-if="dialog==='review' && grant">
+      <h2 tabindex="-1" id="modal-heading">Version {{ grant.snapshot.revision }} freigeben</h2>
+      <p>{{ grant.snapshot.package.design.name }} · {{ grant.snapshot.package.design.layout }} · {{ grant.snapshot.company.name }}</p>
+      <img v-if="grant.snapshot.company.logo" :src="grant.snapshot.company.logo" style="max-width:150px;max-height:55px" alt="Firmenlogo">
+      <p>{{ grant.snapshot.company.street }} · {{ grant.snapshot.company.city }} · {{ grant.snapshot.company.country }}</p>
+      <p>{{ grant.snapshot.company.vat || grant.snapshot.company.tax }} · IBAN {{ grant.snapshot.company.iban }}</p>
+      <p v-for="key in grant.snapshot.package.design.order" :key="key">{{ labels[key] || key }} {{ ['payment','thanks','note'].includes(key) ? grant.snapshot.package.design[key] : '' }}</p>
+      <p>Neue Rechnungen zugeordneter Serien verwenden diese Version. Bestehende Entwürfe behalten ihre Zuordnung. Es wird nichts verschickt.</p>
+      <p v-if="grant.snapshot.warnings.includes('low_contrast')" class="warning">Geringer Kontrast auf weißem Papier. Mit der Freigabe bestätigst du diese Warnung für diese Version.</p>
+      <label><input type="checkbox" v-model="approved"> Ich gebe genau diese Version für dieses Unternehmen frei.</label>
+      <p v-if="remoteError" role="alert" class="bad">{{remoteError}}</p>
+      <button class="primary" :disabled="!approved || pending" @click="publishAction('publish')">Version veröffentlichen</button>
+    </template>
+    <template v-if="dialog==='targets' && grant">
+      <h2 tabindex="-1" id="modal-heading">Veröffentlichte Version {{ grant.revision }} zuordnen</h2>
+      <p>{{ company.name }} · {{ remoteItem.name }}</p>
+      <p v-if="!grant.targets.length">Keine bearbeitbaren Entwürfe oder Serien vorhanden.</p>
+      <label v-else>Rechnungsentwurf oder Serie auswählen
+        <select v-model="target" @change="approved=false">
+          <option :value="null">Bitte auswählen</option>
+          <option v-for="row in grant.targets" :key="row.kind+row.id" :value="row">{{row.label}}</option>
+        </select>
+      </label>
+      <p v-if="target">{{target.kind==='series'?'Neue Rechnungen dieser Serie verwenden jeweils die neueste veröffentlichte Version.':'Nur dieser Entwurf erhält die ausgewählte Version.'}} Es wird nichts verschickt.</p>
+      <label v-if="target"><input type="checkbox" v-model="approved"> Bisherige Vorlagenauswahl ersetzen</label>
+      <p v-if="remoteError" role="alert" class="bad">{{remoteError}}</p>
+      <button class="primary" :disabled="!target || !approved || pending" @click="publishAction('bind')">Vorlage zuordnen</button>
+    </template>
+    <template v-if="dialog==='history' && remoteItem">
+      <h2 id="modal-heading" tabindex="-1">Frühere Version von „{{remoteItem.name}}“</h2>
+      <p>Der aktuelle Unternehmensstand {{remoteItem.revision}} bleibt unverändert. Die ältere Version wird als unabhängiger lokaler Entwurf geöffnet.</p>
+      <label>Versionsnummer von 1 bis {{remoteItem.revision-1}}<input type="number" min="1" :max="remoteItem.revision-1" v-model.number="remoteVersion"></label>
+      <p v-if="remoteError" role="alert" class="bad">{{remoteError}}</p>
+      <button class="primary" :disabled="pending||!Number.isInteger(remoteVersion)||remoteVersion<1||remoteVersion>=remoteItem.revision" @click="companyDrafts('recover',remoteItem)">Lokale Kopie öffnen</button>
+    </template>
+    <template v-if="dialog==='share'">
+      <h2 id="modal-heading" tabindex="-1">Unternehmensentwurf speichern?</h2>
+      <p>„{{d.name}}“ wird für berechtigte Personen bei {{company.emptyProfile?"deinem aktiven Unternehmen":company.name}} sichtbar. Das umfasst auch ausgeblendete Texte. Rechnungen bleiben unverändert.</p>
+      <p>{{current.link?'Neue Version auf Basis von Stand '+current.link.revision:'Es entsteht ein neuer Unternehmensentwurf.'}}</p>
+      <p class="bad" role="alert" v-if="remoteError">{{remoteError}}</p>
+      <label class="confirm"><input type="checkbox" v-model="approved" :disabled="pending">Ich möchte diese Vorlage im Unternehmen speichern.</label>
+      <button class="primary" :disabled="!approved||pending||conflict||storageDamaged" @click="companyDrafts('save')">{{pending?'Speichert …':'Im Unternehmen speichern'}}</button>
+      <button class="stroke" :disabled="pending" @click="companyDrafts()">Unternehmensentwürfe</button>
+    </template>
+    <template v-if="dialog === 'transfer'">
+      <h2 id="modal-heading" tabindex="-1">Import und Export</h2>
+      <h3>Vorlage importieren</h3>
+      <p>Eine gültige JSON-Datei bis 32 KiB öffnet sich als eigener Entwurf. Bestehende Vorlagen bleiben erhalten.</p>
+      <input type="file" aria-label="Vorlagendatei" accept=".json" @change="importDesign">
+      <p role="alert" v-if="packageError">{{packageError}}</p>
+      <h3>„{{d.name}}“ exportieren</h3>
+      <p>Der neutrale Export ersetzt eigene Texte und den Namen durch Standardwerte. Beim vollständigen Export bleiben auch ausgeblendete Texte enthalten.</p>
+      <p>Beide Dateien enthalten nur das Design und die Vorlagentexte. Das Unternehmensprofil, Belegdaten, Logo und Freigaben bleiben hier.</p>
+      <button class="primary" @click="downloadDesign('neutral')">Neutral exportieren</button>
+      <button class="stroke" @click="downloadDesign('full')">Mit eigenen Texten exportieren</button>
+    </template>
+    <template v-if="dialog === 'name' || dialog === 'new'"
+      ><h2 id="modal-heading" tabindex="-1">{{ dialog === 'new' ? 'Neue Vorlage' : 'Vorlage umbenennen' }}</h2>
+      <label
+        >Name<input
+          maxlength="36"
+          :value="dialog === 'new' ? nextName : d.name"
+          @input="dialog === 'new' ? (nextName = $event.target.value) : set('name', $event.target.value, true)"
+      /></label>
+      <div class="actions" v-if="dialog === 'new'">
+        <button class="stroke" @click="create(freshDoc())" :disabled="!nextName.trim()">
+          Mit Pur beginnen</button
+        ><button class="primary" @click="create(d)" :disabled="!nextName.trim()">Aktuelle kopieren</button>
+      </div>
+      <button v-else class="primary" @click="close">Fertig</button></template
+    >
+    <template v-if="dialog === 'versions'"
+      ><h2 id="modal-heading" tabindex="-1">Lokale Versionen vergleichen</h2>
+      <p>Rückgängig ändert einen einzelnen Schritt. Hier übernimmst du einen ganzen Stand als Entwurf.</p>
+      <label
+        >Lokale Version<select :value="version" @change="version = +$event.target.value">
+          <option v-for="(item, j) in versions" :value="j">
+            Version {{ item.n }}{{ item.n === 1 ? ' · Ausgangsvorlage' : '' }}
+          </option>
+        </select></label
+      >
+      <div class="cards">
+        <div class="mini" v-for="(item, j) of [v.doc, d]">
+          <span :style="{ color: item.color, fontFamily: item.font }"
+            ><b><img v-if="company.logo" :src="company.logo" :alt="company.name" style="max-width:100%;height:18px"><template v-else>{{company.demo?'NORD':company.name}}</template></b
+            ><strong>{{ item.title }}</strong
+            ><i></i></span
+          >{{ j ? 'Aktueller Entwurf' : 'Version ' + v.n }}
+        </div>
+      </div>
+      <p v-if="!differences.length">Keine Unterschiede</p>
+      <div v-for="diff in differences" class="diff">
+        <strong>{{ diff.title }}</strong>
+        <div>
+          <span>{{ diff.x || 'Leer' }}</span
+          ><span>{{ diff.y || 'Leer' }}</span>
+        </div>
+      </div>
+      <button class="stroke" :disabled="!differences.length" @click="dialog = 'restore'">
+        Version {{ v.n }} übernehmen …
+      </button></template
+    >
+    <template v-if="dialog === 'restore'"
+      ><h2 id="modal-heading" tabindex="-1">Gesamten Entwurf ersetzen?</h2>
+      <p>
+        Layout, Texte und Farben werden durch Version {{ v.n }} ersetzt. Gespeicherte Versionen bleiben
+        erhalten. Du kannst diesen Schritt rückgängig machen.
+      </p>
+      <div class="actions">
+        <button class="stroke" @click="dialog = 'versions'">Abbrechen</button
+        ><button class="primary" @click="restore">Entwurf ersetzen</button>
+      </div></template
+    >
+    <template v-if="dialog === 'review'"
+      ><h2 id="modal-heading" tabindex="-1">Vorlage prüfen</h2>
+      <p>{{ d.name }} · lokaler Entwurf</p>
+      <p v-if="remote">Unternehmensversionen findest du unter „Speicherort“.</p>
+
+      <section>
+        <h3>Aktuelles Beispiel · {{ scenarios[scenario] }}</h3>
+        <p v-if="storageError" class="bad" role="alert">{{storageError}}</p><h3 v-if="draftErrors.length">Entwurf prüfen</h3>
+        <p v-for="item in draftErrors" class="bad">{{ item }}</p>
+        <h3 v-if="outputErrors.length">Browserdruck gesperrt</h3>
+        <p v-for="item in outputErrors" class="bad">{{ item }}</p>
+        <p v-if="outputErrors.length && !draftErrors.length">Eine lokale Version lässt sich trotzdem sichern.</p>
+        <p v-if="lowContrast" class="warning">
+          Geringer Kontrast. Wähle eine dunklere Akzentfarbe für besser lesbare Tabellen.
+        </p>
+        <p v-if="!errors.length">Im gewählten Testfall wurde kein Seitenüberlauf erkannt.</p>
+        <p v-if="hidden.length">Ausgeblendet · {{ hidden.map((id) => labels[id]).join(', ') }}</p>
+        <p>
+          Diese Prüfung betrifft den aktuellen Testfall im Browser. Sie gibt keine Rechnung frei.
+        </p>
+      </section>
+      <button
+        class="stroke"
+        @click="close(); previewMode()"
+      >
+        <Icon name="eye" />Druckansicht öffnen
+      </button>
+      <section>
+        <h3>Version {{ versions[0].n + 1 }} lokal sichern</h3>
+        <p>Die Version bleibt in diesem Browser. Es wird nichts veröffentlicht oder verschickt.</p>
+        <label class="confirm"
+          ><input type="checkbox" :checked="approved" @change="approved = $event.target.checked" />Ich möchte diesen Stand lokal sichern.</label
+        >
+        <button class="primary" :disabled="!approved || !!draftErrors.length" @click="release">
+          Lokale Version sichern
+        </button>
+      </section></template
+    >
+    <template v-if="dialog === 'library'"
+      ><h2 id="modal-heading" tabindex="-1">Textbibliothek</h2>
+      <p>Text als unabhängige Kopie in das Textfeld übernehmen. Vorhandener Feldinhalt wird ersetzt.</p>
+      <button
+        class="addcard"
+        v-for="text in [
+          'Vielen Dank für die gute Zusammenarbeit.',
+          'Bitte verwenden Sie die Rechnungsnummer als Verwendungszweck.',
+        ]"
+        @click="useText(text)"
+      >
+        {{ text }}<Icon name="plus" /></button
+    ></template>
+  </dialog>
+</div>
