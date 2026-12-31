@@ -34,7 +34,7 @@ jobs:
   test:
     if: always() && !cancelled() && needs.updates.result != 'failure'
     needs: updates
-    name: Tests (PHP ${{ matrix.php }})
+    name: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'Release check' || 'Tests' }} (PHP ${{ matrix.php }})
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
