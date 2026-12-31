@@ -145,6 +145,11 @@ class PdfTemplateUtils
                     return $view;
                 }
             }
+
+            // A Studio invoice must retain its selected design even if both modules disappear.
+            if ($templateType === 'invoice' && $templateName === 'studio') {
+                abort(409, 'Studio invoice template unavailable.');
+            }
         }
 
         // Nothing resolved. Name the built-in path so the failure points at

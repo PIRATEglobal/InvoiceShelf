@@ -31,14 +31,15 @@ trait GeneratesPdf
      */
     public function getGeneratedPDFOrStream($collection_name)
     {
-        $archived = $this->getGeneratedPDF($collection_name);
+        $body = $this->originalPdfBytes();
+        $archived = $body === null ? $this->getGeneratedPDF($collection_name) : false;
 
         // file_exists() only answers for real filesystem paths, so an archive
         // held on a remote disk — for which getGeneratedPDF hands back a signed
         // URL — never satisfies this check and is rendered again instead.
-        if ($archived && file_exists($archived['path'])) {
+        if ($body === null && $archived && file_exists($archived['path'])) {
             $body = file_get_contents($archived['path']);
-        } else {
+        } elseif ($body === null) {
             $language = CompanySetting::getSetting('language', $this->company_id);
 
             App::setLocale($language);
@@ -122,6 +123,10 @@ trait GeneratesPdf
         App::setLocale($language);
         app(FontService::class)->ensureFontsForLocale($language);
 
+        if ($this->originalPdfBytes() !== null) {
+            return true;
+        }
+
         $pdf = $this->getPDFData();
 
         $temp_directory = 'temp/'.$collection_name.'/'.$this->id;
@@ -143,7 +148,7 @@ trait GeneratesPdf
 
         try {
             $this->addMedia($temp_path)
-                ->withCustomProperties(['file_disk_id' => $default_disk->id, ...$this->archivedPdfProperties()])
+                ->withCustomProperties(['file_disk_id' => $default_disk->id, ...$this->archivedPdfProperties(), 'pdf_sha256' => hash_file('sha256', $temp_path)])
                 ->usingFileName($file_name.'.pdf')
                 ->toMediaCollection($collection_name, config('filesystems.default'));
 
@@ -153,6 +158,11 @@ trait GeneratesPdf
         } catch (\Exception $e) {
             return $e->getMessage();
         }
+    }
+
+    protected function originalPdfBytes(): ?string
+    {
+        return null;
     }
 
     /**

@@ -235,3 +235,20 @@ test('an archive is served only while it matches whether attachments apply', fun
         ->and($this->invoice->fresh()->getMedia('invoice'))->toHaveCount(1)
         ->and($this->invoice->fresh()->getGeneratedPDF('invoice'))->not->toBeFalse();
 });
+
+test('draft archives never override corrected billing data or become final originals', function () {
+    Setting::setSetting('save_pdf_to_disk', 'YES');
+    $this->invoice->forceFill(['status' => 'DRAFT'])->save();
+    expect($this->invoice->generatePDF('invoice', 'INV-000042'))->toBeTrue();
+    $this->invoice->customer->billingAddress()->update(['name' => '']);
+    expect($this->invoice->fresh()->getGeneratedPDF('invoice'))->toBeFalse();
+    $this->invoice->forceFill(['status' => 'SENT'])->save();
+    expect($this->invoice->fresh()->getGeneratedPDF('invoice'))->toBeFalse();
+});
+
+test('a required hybrid render cannot fall back after renderer rejection', function () {
+    CompanySetting::setSettings(['module.e-invoicing.enabled' => 'YES'], $this->company->id);
+    $this->recorder->rejectAttachments = 1;
+    expect(fn () => $this->invoice->getPDFData())->toThrow(RuntimeException::class, 'Gotenberg rejected')
+        ->and($this->recorder->attachments)->toBeEmpty();
+});

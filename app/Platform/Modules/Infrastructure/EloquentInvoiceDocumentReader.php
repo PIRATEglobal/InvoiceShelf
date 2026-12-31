@@ -8,6 +8,7 @@ use App\Domains\Catalog\Models\Unit;
 use App\Domains\Contacts\Models\Address;
 use App\Domains\Contacts\Models\Customer;
 use App\Domains\Money\Models\Currency;
+use App\Domains\Sales\Application\InvoiceRecipient;
 use App\Domains\Sales\Models\Invoice;
 use App\Domains\Sales\Models\InvoiceItem;
 use App\Domains\Taxation\Models\Tax;
@@ -121,13 +122,13 @@ class EloquentInvoiceDocumentReader implements InvoiceDocumentReader
     private function customerParty(Customer $customer): DocumentParty
     {
         return new DocumentParty(
-            name: (string) $customer->name,
+            name: InvoiceRecipient::name($customer),
             companyName: $customer->company_name,
             taxId: $customer->tax_id,
             email: $customer->email,
             phone: $customer->phone,
             contactName: $customer->contact_name,
-            address: $this->address($customer->billingAddress),
+            address: InvoiceRecipient::complete($customer) ? $this->address($customer->billingAddress) : null,
         );
     }
 

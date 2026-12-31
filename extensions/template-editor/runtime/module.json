@@ -1,0 +1,30 @@
+{
+  "name": "TemplateRuntime",
+  "alias": "templateruntime",
+  "slug": "template-runtime",
+  "description": "Local render guard probe independent of the editing UI",
+  "version": "0.0.2",
+  "priority": 0,
+  "providers": [
+    "Modules\\TemplateRuntime\\GuardProvider"
+  ],
+  "aliases": {},
+  "files": [],
+  "requires": {},
+  "schema_version": 1,
+  "keywords": [
+    "invoices",
+    "templates"
+  ],
+  "license": "AGPL-3.0-only",
+  "compatibility": {
+    "invoiceshelf": ">=3.0.0-alpha.19 <4.0.0",
+    "module_api": "^1.6.0",
+    "php": "^8.4.1",
+    "extensions": []
+  },
+  "module_dependencies": {},
+  "migration_policy": "forward-only",
+  "dependency_policy": "host-provided-only",
+  "assets": []
+}

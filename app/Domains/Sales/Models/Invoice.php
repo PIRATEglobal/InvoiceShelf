@@ -18,6 +18,7 @@ use App\Platform\Mail\Models\EmailLog;
 use App\Platform\Pdf\Concerns\GeneratesPdf;
 use App\Platform\Pdf\Rendering\PdfHtmlSanitizer;
 use App\Platform\Pdf\Rendering\PdfTemplateUtils;
+use App\Platform\Storage\Models\FileDisk;
 use App\Support\MoneyConversion;
 use App\Support\SafeOrderBy;
 use Carbon\Carbon;
@@ -28,6 +29,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Nwidart\Modules\Facades\Module;
 use Spatie\MediaLibrary\HasMedia;
@@ -652,7 +654,12 @@ class Invoice extends Model implements HasMedia
      */
     protected function archivedPdfProperties(): array
     {
-        return ['pdf_attachments_applied' => app(InvoicePdfAttachments::class)->applyTo($this->company_id)];
+        return [
+            'pdf_attachments_applied' => app(InvoicePdfAttachments::class)->applyTo($this->company_id),
+            'studio_original' => $this->template_name === 'studio' && $this->status !== self::STATUS_DRAFT,
+            'invoice_draft' => $this->status === self::STATUS_DRAFT,
+            'hybrid_required' => $this->requiresHybridPdf(),
+        ];
     }
 
     /**
@@ -664,7 +671,40 @@ class Invoice extends Model implements HasMedia
      */
     protected function archivedPdfIsCurrent(array $properties): bool
     {
+        // A draft can outlive an address correction or a change of module settings.
+        if ($this->status === self::STATUS_DRAFT || ($properties['invoice_draft'] ?? false)) {
+            return false;
+        }
+        if ($this->requiresHybridPdf() && ! ($properties['hybrid_required'] ?? false)) {
+            return false;
+        }
+
         return (bool) ($properties['pdf_attachments_applied'] ?? false) === app(InvoicePdfAttachments::class)->applyTo($this->company_id);
+    }
+
+    /** Never regenerate a finalized Studio document from mutable customer or module state. */
+    public function originalPdfBytes(): ?string
+    {
+        if ($this->template_name !== 'studio' || $this->status === self::STATUS_DRAFT) {
+            return null;
+        }
+        $media = $this->media()->where('collection_name', 'invoice')->orderBy('id')->get()
+            ->first(fn ($file) => $file->getCustomProperty('studio_original') === true);
+        if (! $media) {
+            return null;
+        }
+        $disk = FileDisk::findOrFail($media->getCustomProperty('file_disk_id'));
+        $disk->setConfig();
+        $bytes = Storage::disk($media->disk)->get($media->getPathRelativeToRoot());
+        abort_unless(is_string($bytes) && str_starts_with($bytes, '%PDF-')
+            && hash_equals((string) $media->getCustomProperty('pdf_sha256'), hash('sha256', $bytes)), 409, 'Archived invoice unavailable or changed.');
+
+        return $bytes;
+    }
+
+    public function requiresHybridPdf(): bool
+    {
+        return CompanySetting::getSetting('module.e-invoicing.enabled', $this->company_id) === 'YES';
     }
 
     /**
@@ -706,10 +746,17 @@ class Invoice extends Model implements HasMedia
      */
     public function getCustomerBillingAddress(): string|false
     {
-        return $this->addressBlock(
-            $this->customer && (! $this->customer->billingAddress()->exists()),
-            'invoice_billing_address_format'
-        );
+        if (! $this->customer?->billingAddress) {
+            return false;
+        }
+
+        $format = (string) CompanySetting::getSetting('invoice_billing_address_format', $this->company_id);
+        $format = str_replace('{CONTACT_DISPLAY_NAME}', '', $format);
+        if (! str_contains($format, '{BILLING_ADDRESS_NAME}')) {
+            $format = '<h3>{BILLING_ADDRESS_NAME}</h3>'.$format;
+        }
+
+        return $this->getFormattedString($format);
     }
 
     /**
@@ -717,7 +764,9 @@ class Invoice extends Model implements HasMedia
      */
     public function getNotes(): string
     {
-        return PdfHtmlSanitizer::sanitize($this->getFormattedString($this->notes));
+        $notes = str_replace('{CONTACT_DISPLAY_NAME}', '{BILLING_ADDRESS_NAME}', (string) $this->notes);
+
+        return PdfHtmlSanitizer::sanitize($this->getFormattedString($notes));
     }
 
     /**
