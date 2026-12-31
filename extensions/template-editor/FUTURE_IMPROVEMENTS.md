@@ -7,7 +7,7 @@
 - [x] EI-02 Im Fork den expliziten Namen der Rechnungsadresse für BT-44, Adressblock und Rechnungsnotiz nutzen. Fehlende und widersprüchliche Daten sperren. Tests mit separater Lieferadresse und Anzeigename bestanden.
 - [x] EI-03 Hybrid-PDF mit invoice1 lokal erzeugt. Mustang und veraPDF bestanden. Gespeicherte Datei nach Adressänderung bytegleich. Dompdf darf bei aktivierter Hybrid-Ausgabe keine Ersatz-PDF liefern.
 - [x] EI-04 Offizielles Bundle und aktualisierten lokalen Kandidaten separat geprüft. Details in [E_INVOICING.md](E_INVOICING.md).
-- [ ] EI-05 [Technische Paketprüfung](../security/EI-05.md) abgeschlossen. Vertrauensentscheidung A15 und Betreiberabnahme des identischen Pakets A11 ausstehend.
+- [ ] EI-05 [Technische Paketprüfung](../security/EI-05.md) abgeschlossen. A15 freigegeben. Betreiberabnahme des identischen Pakets A11 ausstehend.
 - [x] EI-06 Pur, Klar und Edition als echte Hybrid-PDFs mit Mustang und veraPDF geprüft. Zusätzlich Edition archiviert und nach geänderten Kundendaten bytegleich gelesen.
 - [x] UP-01 Studio 0.0.1 auf 0.0.3 mit bestehender Revision aktualisiert. Registry, Routen, Modulabgleich und erneute XML-Erzeugung ohne Entwicklungsabhängigkeiten geprüft. Hostbasis des Forks 7c4dbca. Kein Nachweis für künftige Hostversionen.
 

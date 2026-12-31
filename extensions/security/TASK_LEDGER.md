@@ -16,7 +16,7 @@
 | A12 | Betriebsgrenze | P1 AiAssistant bewusst ausgeschlossen. Kein Anbieter und keine Textgenerierung erforderlich. Regelbasierter Abgleich bleibt verfügbar. |
 | A13 | Erledigt | EI-05 Herkunft, doppelte Reproduktion, SDK, Composer, OSV und Schematron. [Prüfnachweis](EI-05.md) |
 | A14 | Erledigt | EI-05 Paketvergleich in Build, Verknüpfung und Dateiaudit. Negative Tests gegen falsche Pfade, geänderte und zusätzliche Dateien. |
-| A15 | Ausstehend | EI-05 Vertrauensentscheidung für genau diesen unsignierten Build oder neue geprüfte Herstellerausgabe. Anschließend Betreiberabnahme A11. |
+| A15 | Erledigt | EI-05 Zustimmung zur isolierten Betreiberabnahme für den [geprüften Fingerabdruck](EI-05.md) erteilt. A11 und Produktionsfreigabe bleiben offen. |
 
 ## Erste Betreiberabnahme
 
