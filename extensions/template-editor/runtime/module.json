@@ -3,7 +3,7 @@
   "alias": "templateruntime",
   "slug": "template-runtime",
   "description": "Local render guard probe independent of the editing UI",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "priority": 0,
   "providers": [
     "Modules\\TemplateRuntime\\GuardProvider"
@@ -26,5 +26,5 @@
   "module_dependencies": {},
   "migration_policy": "forward-only",
   "dependency_policy": "host-provided-only",
-  "assets": []
+  "assets": ["dist/init.js"]
 }
