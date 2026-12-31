@@ -121,11 +121,15 @@ For a complete local admin session set STUDIO_HOST_BUILD to the absolute public/
 
 The company administrator can select **Rechnungs-E-Mails → Darstellung** in TemplateRuntime's module settings. InvoiceShelf remains the default. **Persönlich** uses left-aligned text without branding. **Geschäftlich** adds a company logo or name. Select InvoiceShelf to restore the stock layout. No company preferences change during installation.
 
-Both optional layouts use the German invoice labels and the usual editable invoice mail body. Keep the existing personal greeting and signature there. Paragraphs and line breaks are preserved, rich HTML is flattened to text. Include URLs explicitly if needed. The renderer adds missing invoice number, total and due date before a recognized German closing or at the end. Use the host placeholders in the body to control their position. For example, a personal message with the contact name stored on the customer could read
+Both layouts use the existing company invoice email editor. Edits in the send dialog apply to that message only. Keep the existing personal greeting and signature there. Paragraphs and line breaks are preserved, rich HTML is flattened to text. Include URLs explicitly if needed. Only the fields explicitly placed in the editor appear. Remove any line to omit it. The host invoice and payment links remain available when configured. For example, a personal message with the contact name stored on the customer could read
 
     Hallo {PRIMARY_CONTACT_NAME},
 
     anbei findest du meine aktuelle Rechnung.
+
+    Rechnungsnummer: {INVOICE_NUMBER}
+    Rechnungsbetrag: {INVOICE_TOTAL}
+    Zahlbar bis: {INVOICE_DUE_DATE}
 
     Vielen lieben Dank für dein Vertrauen und die gute Zusammenarbeit.
 

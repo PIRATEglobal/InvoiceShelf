@@ -462,7 +462,7 @@ test('personal mail preview pins the actual attachment and keeps private control
     $id = $this->company->id;
     $invoice = Invoice::factory()->hasItems(1)->create(['company_id' => $id, 'template_name' => 'invoice1', 'invoice_number' => 'RE-1001', 'invoice_date' => '2026-12-31', 'due_date' => '2027-01-14', 'total' => 123456, 'currency_id' => Currency::where('code', 'EUR')->firstOrFail()->id]);
     $url = "/api/v1/invoices/{$invoice->id}/send";
-    $form = ['from' => 'sender@example.test', 'to' => 'buyer@example.test', 'subject' => 'Rechnung {INVOICE_NUMBER}', 'body' => 'Hallo Kim,<br><br>anbei findest du meine aktuelle Rechnung.<br><br>Vielen lieben Dank für dein Vertrauen und die gute Zusammenarbeit.<br><br>LG Alex'];
+    $form = ['from' => 'sender@example.test', 'to' => 'buyer@example.test', 'subject' => 'Rechnung {INVOICE_NUMBER}', 'body' => 'Hallo Kim,<br><br>anbei findest du meine aktuelle Rechnung.<br><br>Rechnungsnummer: {INVOICE_NUMBER}<br>Rechnungsbetrag: {INVOICE_TOTAL}<br>Zahlbar bis: {INVOICE_DUE_DATE}<br><br>Vielen lieben Dank für dein Vertrauen und die gute Zusammenarbeit.<br><br>LG Alex'];
     $preview = fn () => $this->getJson($url.'/preview?'.http_build_query($form))->assertOk()->getContent();
     CompanySetting::setSettings(['invoice_email_attachment' => 'NO', 'language' => 'de', 'carbon_date_format' => 'd.m.Y'], $id);
     expect($preview())->not->toContain('data-studio-receipt');
@@ -474,8 +474,18 @@ test('personal mail preview pins the actual attachment and keeps private control
     expect(app(InvoiceEmailSender::class))->not->toBeInstanceOf(ReviewedSender::class);
     expect($preview())->toContain('Kein PDF-Anhang', 'Rechnung ansehen')->not->toContain('data:application/pdf');
     CompanySetting::setSettings(['invoice_email_attachment' => 'YES'], $id);
+    CompanySetting::setSettings(['invoice_mail_body' => $form['body']], $id);
+    $oneOff = array_replace($form, ['body' => 'Hallo Kim,<br><br>hier ist die PDF.<br><br>Bis bald!']);
+    gc_collect_cycles();
+    $custom = $this->getJson($url.'/preview?'.http_build_query($oneOff))->assertOk()->getContent();
+    expect($custom)->toContain('hier ist die PDF.', 'Bis bald!', '1 Anhang', 'PDF ansehen')
+        ->not->toContain('Rechnungsnummer:', 'Rechnungsbetrag', 'Zahlbar bis', 'Vielen lieben Dank', 'LG Alex');
+    gc_collect_cycles();
+    expect(CompanySetting::getSetting('invoice_mail_body', $id))->toBe($form['body']);
     $html = $preview();
     expect($html)->toContain('PDF ansehen', 'Rechnungsbetrag', 'Zahlbar bis', 'Hallo Kim', 'LG Alex')->not->toContain('header-logo');
+    expect(substr_count($html, 'Rechnungsbetrag'))->toBe(1);
+    expect($html)->toContain('1.234,56', '14.01.2027')->not->toContain('{INVOICE_TOTAL}');
     preg_match('/data-studio-receipt="([a-f0-9]{64})"/', $html, $token);
     $path = '/api/v1/template-runtime/attachment/'.$invoice->id;
     $this->getJson($path)->assertNotFound();

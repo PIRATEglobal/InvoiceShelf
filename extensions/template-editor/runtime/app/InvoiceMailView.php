@@ -2,7 +2,6 @@
 
 namespace Modules\TemplateRuntime;
 
-use App\Domains\Sales\Models\Invoice;
 use Illuminate\View\View;
 use InvoiceShelf\Modules\Contracts\Host\SettingsStore;
 
@@ -30,30 +29,12 @@ final class InvoiceMailView
         if ($layout === 'native') {
             return;
         }
-        $invoice = Invoice::where('company_id', $data['invoice']['company_id'])->findOrFail($data['invoice']['id']);
-        $fields = $invoice->getExtraFields();
+        // The company editor and per-message form own all content and placeholders.
         $body = preg_replace('~</(?:p|div)>~i', "\n\n", $data['body']);
         $body = preg_replace('~<br\s*/?>|</br>~i', "\n", $body);
         $body = trim(html_entity_decode(strip_tags($body), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
         $body = preg_replace('/\R{2,}/u', "\n\n", $body);
-        $facts = [];
-        foreach (['INVOICE_NUMBER' => 'Rechnungsnummer', 'INVOICE_TOTAL' => 'Rechnungsbetrag', 'INVOICE_DUE_DATE' => 'Zahlbar bis'] as $key => $label) {
-            $value = $fields['{'.$key.'}'];
-            if (filled($value) && ! str_contains($body, (string) $value)) {
-                $facts[] = $label.': '.preg_replace('/(?<=\d)€/u', ' €', $value);
-            }
-        }
         $parts = explode("\n\n", $body);
-        $position = count($parts);
-        foreach ($parts as $index => $part) {
-            if (preg_match('/^(Vielen (lieben )?Dank|Herzlichen Dank|LG\b|Liebe Grüße|Viele Grüße|Mit freundlichen Grüßen)/iu', trim($part))) {
-                $position = $index;
-                break;
-            }
-        }
-        if ($facts) {
-            array_splice($parts, $position, 0, [implode("\n", $facts)]);
-        }
         $links = [];
         if (! $data['attach']['data']) {
             $links['Rechnung ansehen'] = $data['url'];
