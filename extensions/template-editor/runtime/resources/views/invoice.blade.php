@@ -34,6 +34,17 @@ th { color:{{ $design->color }}; border-bottom:1pt solid {{ $design->color }} }
 @endif
 .items-table td:first-child{padding-right:6pt}
 .items-table th,.items-table td{font-size:9pt}
+/* Chromium paginates fixed elements outside its print area. Keep the footer
+   inside it and reserve space on every sheet, including fragmented tables.
+   Dompdf uses the existing margin-based layout above. */
+@@supports (display:grid) {
+  @@page { margin:24mm 18mm 10mm }
+  footer { bottom:0; height:29mm }
+  .invoice-sheets { display:table; width:100%; table-layout:fixed }
+  .invoice-content { display:table-row-group }
+  .footer-space { display:table-footer-group; break-inside:avoid }
+  .footer-space > div { height:34mm }
+}
 </style></head><body>
 
 <footer>
@@ -45,6 +56,7 @@ th { color:{{ $design->color }}; border-bottom:1pt solid {{ $design->color }} }
 @if(($design->fields->bic ?? false) && $company->bic)<br>BIC {{ $company->bic }} @endif
 <br>{{ $translate('Verwendungszweck') }} {{ $invoice->invoice_number }}</td></tr></table>
 </footer>
+<div class="invoice-sheets"><div class="invoice-content">
 <div style="margin-left:{{ $design->logoX*.65 }}%;font-size:{{ $design->format->logo->size*.75 }}pt">
 @if($company->logo)<img alt="" style="height:{{ $design->format->logo->size*1.125 }}pt;max-width:100%" src="{{ $company->logo }}">
 @else<b>{{ $company->name ?: 'Firmenname fehlt' }}</b> @endif
@@ -93,4 +105,5 @@ th { color:{{ $design->color }}; border-bottom:1pt solid {{ $design->color }} }
 @endif
 @if($notes)<div>{!! $notes !!}</div>@endif
 @include('app.pdf.partials.payment-link')
+</div><div class="footer-space" aria-hidden="true"><div></div></div></div>
 </body></html>

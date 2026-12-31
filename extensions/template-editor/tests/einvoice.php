@@ -116,6 +116,33 @@ if ($host = getenv('CONFORMANCE_GOTENBERG_HOST')) {
         verifyStudioInvoice(substr_count($markup, 'Billing GmbH') === 2 && ! str_contains($markup, 'Display Alias') && str_contains($markup, 'DE02120300000000202051'), 'billing block or invoice note differs');
         $file = base_path('hybrid-test.pdf');
         file_put_contents($file, $invoice->fresh()->getPDFData()->output());
+        $pages = (new \Smalot\PdfParser\Parser)->parseFile($file)->getPages();
+        verifyStudioInvoice(count($pages) === 1, "$layout: two items generated ".count($pages).' pages');
+        $text = $pages[0]->getText();
+        foreach (['Consulting', 'Support', 'Billing GmbH', 'Marienplatz 1', 'DE123456789', 'DE02120300000000202051', '297,50'] as $token) {
+            verifyStudioInvoice(str_contains($text, $token), "$layout: missing $token on first page");
+        }
+        echo "$layout two items and footer on one page\n";
+        // Stretch the real item table without changing any persisted invoice or XML.
+        $extra = '';
+        for ($i = 1; $i <= 85; $i++) {
+            $extra .= sprintf('<tr class="item-row"><td colspan="5">LINE%03d</td></tr>', $i);
+        }
+        $long = preg_replace('/<tr class="item-row">/', $extra.'$0', $markup, 1);
+        $request = \Gotenberg\Gotenberg::chromium($host)->pdf()->emulateScreenMediaType()
+            ->paperSize(8.27, 11.69)->html(\Gotenberg\Stream::string('index.html', $long));
+        $bytes = (string) \Gotenberg\Gotenberg::send($request)->getBody();
+        $sheets = (new \Smalot\PdfParser\Parser)->parseContent($bytes)->getPages();
+        verifyStudioInvoice(count($sheets) > 1, "$layout: missing page break");
+        $lines = [];
+        foreach ($sheets as $sheet) {
+            $text = $sheet->getText();
+            verifyStudioInvoice(substr_count($text, 'DE02120300000000202051') === 1 && preg_match('/LINE\d+|Consulting|Support|297,50|Vielen Dank/', $text), "$layout: missing or isolated footer");
+            preg_match_all('/LINE(\d{3})/', $text, $matches);
+            array_push($lines, ...array_map('intval', $matches[1]));
+        }
+        verifyStudioInvoice($lines === range(1, 85), "$layout: lost or duplicated rows");
+        echo "$layout repeated footer on ".count($sheets)." pages\n";
         $report = ConformanceEnvironment::validateWithMustang($file);
         verifyStudioInvoice($report->isValid(), $report->summary());
         $report = ConformanceEnvironment::validateWithVeraPdf($file);
