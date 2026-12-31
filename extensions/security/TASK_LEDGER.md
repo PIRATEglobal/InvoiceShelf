@@ -3,7 +3,7 @@
 | ID | Stand | Priorität und Aufgabe |
 |---|---|---|
 | A01 | Erledigt | P0 Lokaler Test aller vier Module mit Produktionsabhängigkeiten und Hybrid-PDF |
-| A02 | Teilweise | P0 Drei Modulpfade und Seitenumbruch laut Folgeabnahme bestätigt. Die Freigabe des Fork-Builds für E-Invoicing bleibt offen. |
+| A02 | Teilweise | P0 Drei Modulpfade und Seitenumbruch laut Folgeabnahme bestätigt. E-Invoicing technisch vom Betreiber empfohlen. Produktivumstellung noch unbestätigt. |
 | A03 | Erledigt | P0 Sicherheits- und Kompatibilitätsprüfung für jeden Merge |
 | A04 | Erledigt | P1 Tägliche Release- und Sicherheitsüberwachung |
 | A05 | Erledigt | P1 Versionsregister |
@@ -12,7 +12,7 @@
 | A08 | Erledigt | P0 Mehrseitige Tabelle mit 85 zusätzlichen Zeilen ohne verlorene oder doppelte Zeilen und genau einer IBAN je Seite geprüft. |
 | A09 | Erledigt | P0 Der Betreiber bestätigt den korrigierten Rechnungsumbruch. Die Gotenberg-Regressionen bleiben verpflichtend. |
 | A10 | Erledigt | P0 Schreibfreie Prüfung aller Modulpfade einschließlich Versionsgleichstand, veralteter Pakete und Fingerabdruck des E-Invoicing-Bundles. |
-| A11 | Teilweise | P0 Banking, Editor und Runtime werden laut Betreiber über den Fork aktualisiert. Der Nachweis für das identische E-Invoicing-Paket steht aus. |
+| A11 | Teilweise | P0 Banking, Editor und Runtime werden laut Betreiber über den Fork aktualisiert. Technische Abnahme laut Betreiber bestanden. [Paketidentität und Einzelbefunde](EI-05.md) im vorliegenden Auszug nicht prüfbar. |
 | A12 | Betriebsgrenze | P1 AiAssistant bewusst ausgeschlossen. Kein Anbieter und keine Textgenerierung erforderlich. Regelbasierter Abgleich bleibt verfügbar. |
 | A13 | Erledigt | EI-05 Herkunft, doppelte Reproduktion, SDK, Composer, OSV und Schematron. [Prüfnachweis](EI-05.md) |
 | A14 | Erledigt | EI-05 Paketvergleich in Build, Verknüpfung und Dateiaudit. Negative Tests gegen falsche Pfade, geänderte und zusätzliche Dateien. |
