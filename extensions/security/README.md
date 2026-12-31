@@ -1,6 +1,6 @@
 # Local dependency checks
 
-This directory contains dependency inputs for a separate, unsigned local build of InvoiceShelf E-Invoicing 0.1.1 at bbd2af1958fe7916ed677e61b211c1f7624a3835. The host does not install these files automatically. Keep official module files and local builds separate. No workflow, server access or application migration is required.
+This directory contains dependency inputs for a separate, unsigned local build of InvoiceShelf E-Invoicing 0.1.1 at bbd2af1958fe7916ed677e61b211c1f7624a3835. The [fork package build](../BUNDLED.md) uses the reviewed bundle.lock and checks bundle.sha256. Installation and activation remain explicit. Keep official module files and local builds separate. No workflow, server access or application migration is required.
 
 ## Rebuild
 
