@@ -8,7 +8,7 @@ if (!process.argv[2]) throw Error('Provide a fresh output directory')
 const target = resolve(process.argv[2])
 await mkdir(target)
 const entries = {
-  TemplateRuntime: ['module.json', 'app', 'resources/guard', 'resources/views'],
+  TemplateRuntime: ['dist/init.js', 'module.json', 'app', 'resources/guard', 'resources/views'],
   TemplateEditor: [
     'module.json',
     'invoice-v1.schema.json',

@@ -7,6 +7,8 @@ use App\Domains\Contacts\Models\Customer;
 use App\Domains\Money\Models\Currency;
 use App\Domains\Sales\Application\InvoiceService;
 use App\Domains\Sales\Application\RecurringInvoiceService;
+use App\Domains\Sales\Contracts\InvoiceEmailSender;
+use App\Domains\Sales\Mail\SendInvoiceMail;
 use App\Domains\Sales\Models\Invoice;
 use App\Domains\Sales\Models\RecurringInvoice;
 use App\Platform\Mcp\Http\Middleware\BindMcpConnection;
@@ -16,12 +18,16 @@ use App\Platform\Mcp\Tools\McpTool;
 use App\Platform\Operations\Models\Setting;
 use App\Platform\Pdf\Rendering\PdfTemplateUtils;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Http\Request;
+use Illuminate\Mail\Markdown;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use InvoiceShelf\Modules\Contracts\Host\ModuleAuthorization;
 use InvoiceShelf\Modules\Contracts\Host\SettingsStore;
 use InvoiceShelf\Modules\Registry;
@@ -37,6 +43,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsOpenWorld;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 use Laravel\Sanctum\Sanctum;
 use Modules\TemplateEditor\Runtime\RevisionProbe;
+use Modules\TemplateRuntime\ReviewedSender;
 use Nwidart\Modules\Facades\Module;
 use Silber\Bouncer\BouncerFacade;
 use Tests\Support\McpTesting;
@@ -445,4 +452,89 @@ test('one-use review grants are tied to the actor, company, exact revision, acti
     expect($consume($scope))->toBeFalse();
     $this->travelBack();
     expect($consume($scope))->toBeTrue()->and($consume($scope))->toBeFalse();
+});
+
+test('personal mail preview pins the actual attachment and keeps private controls out of both mail parts', function () {
+    $module = Module::findOrFail('TemplateRuntime');
+    $module->enable();
+    $module->register();
+    $module->boot();
+    $id = $this->company->id;
+    $invoice = Invoice::factory()->hasItems(1)->create(['company_id' => $id, 'template_name' => 'invoice1', 'invoice_number' => 'RE-1001', 'invoice_date' => '2026-12-31', 'due_date' => '2027-01-14', 'total' => 123456, 'currency_id' => Currency::where('code', 'EUR')->firstOrFail()->id]);
+    $url = "/api/v1/invoices/{$invoice->id}/send";
+    $form = ['from' => 'sender@example.test', 'to' => 'buyer@example.test', 'subject' => 'Rechnung {INVOICE_NUMBER}', 'body' => 'Hallo Kim,<br><br>anbei findest du meine aktuelle Rechnung.<br><br>Vielen lieben Dank für dein Vertrauen und die gute Zusammenarbeit.<br><br>LG Alex'];
+    $preview = fn () => $this->getJson($url.'/preview?'.http_build_query($form))->assertOk()->getContent();
+    CompanySetting::setSettings(['invoice_email_attachment' => 'NO', 'language' => 'de', 'carbon_date_format' => 'd.m.Y'], $id);
+    expect($preview())->not->toContain('data-studio-receipt');
+    $this->putJson('/api/v1/modules/template-runtime/settings', ['invoice_mail' => 'business'])->assertOk();
+    expect($preview())->toContain(e($this->company->name));
+    $this->putJson('/api/v1/modules/template-runtime/settings', ['invoice_mail' => 'personal'])->assertOk();
+    $dependency = new ReflectionProperty(InvoiceService::class, 'invoiceEmailSender');
+    expect($dependency->getValue(app(InvoiceService::class)))->toBeInstanceOf(ReviewedSender::class);
+    expect(app(InvoiceEmailSender::class))->not->toBeInstanceOf(ReviewedSender::class);
+    expect($preview())->toContain('Kein PDF-Anhang', 'Rechnung ansehen')->not->toContain('data:application/pdf');
+    CompanySetting::setSettings(['invoice_email_attachment' => 'YES'], $id);
+    $html = $preview();
+    expect($html)->toContain('PDF ansehen', 'Rechnungsbetrag', 'Zahlbar bis', 'Hallo Kim', 'LG Alex')->not->toContain('header-logo');
+    preg_match('/data-studio-receipt="([a-f0-9]{64})"/', $html, $token);
+    $path = '/api/v1/template-runtime/attachment/'.$invoice->id;
+    $this->getJson($path)->assertNotFound();
+    $this->get($path, ['X-Studio-Preview' => str_repeat('0', 64)])->assertNotFound();
+    $pdf = $this->get($path, ['X-Studio-Preview' => $token[1]])->assertOk()->assertHeader('Content-Type', 'application/pdf')->getContent();
+    if (getenv('STUDIO_MAIL_FIXTURE')) {
+        file_put_contents(getenv('STUDIO_MAIL_FIXTURE'), $html);
+        file_put_contents(getenv('STUDIO_MAIL_FIXTURE').'.pdf', $pdf);
+    }
+    expect($pdf)->toStartWith('%PDF-');
+    $capture = new class implements InvoiceEmailSender
+    {
+        public array $payload = [];
+
+        public function send(array $data, bool $creditNote): void
+        {
+            $this->payload = $data;
+        }
+    };
+    $sender = new ReviewedSender($capture);
+    $payload = app(InvoiceService::class)->sendInvoiceData($invoice->fresh(), $form);
+    $payload['attach']['data'] = new class
+    {
+        public function output(): string
+        {
+            return 'wrong';
+        }
+    };
+    $request = request();
+    $post = Request::create($url, 'POST');
+    $post->headers->set('X-Studio-Preview', $token[1]);
+    app()->instance('request', $post);
+    try {
+        expect(fn () => $sender->send(array_replace($payload, ['to' => 'other@example.test']), false))->toThrow(ValidationException::class);
+        $record = $invoice->items()->firstOrFail();
+        $original = $record->getAttributes();
+        $record->update(['name' => 'Changed after preview']);
+        expect(fn () => $sender->send($payload, false))->toThrow(ValidationException::class);
+        $record->getConnection()->table($record->getTable())->where('id', $record->id)->update($original);
+        $sender->send($payload, false);
+        expect($capture->payload['attach']['data']->output())->toBe($pdf);
+        expect(fn () => $sender->send($payload, false))->toThrow(ValidationException::class);
+        $markdown = app(Markdown::class);
+        $data = $capture->payload;
+        $prepared = new SendInvoiceMail($data);
+        $mail = $prepared->render();
+        expect($prepared->rawAttachments[0]['data'])->toBe($pdf);
+        expect($prepared->rawAttachments[0]['name'])->toBe($data['attach']['filename']);
+        $text = (string) $markdown->renderText('emails.send.invoice', compact('data'));
+        expect($mail)->toContain('Rechnungsbetrag', 'Hallo Kim')->not->toContain('data-studio-receipt', 'data:application/pdf', 'PDF ansehen', 'header-logo');
+        expect($text)->toContain('Hallo Kim', 'Rechnungsbetrag')->not->toContain('<html', '<p', 'PDF ansehen');
+    } finally {
+        app()->instance('request', $request);
+    }
+    $this->get($path, ['X-Studio-Preview' => $token[1]])->assertNotFound();
+    CompanySetting::setSettings(['invoice_email_attachment' => 'NO'], $id);
+    $preview();
+    expect(Cache::get(ReviewedSender::key($id, $invoice->id)))->not->toBeNull();
+    $this->travel(11)->minutes();
+    expect(Cache::get(ReviewedSender::key($id, $invoice->id)))->toBeNull();
+    $this->travelBack();
 });
