@@ -1,5 +1,6 @@
 <?php
 
+use App\Domains\Accounts\Models\Company;
 use App\Domains\Accounts\Models\CompanySetting;
 use App\Domains\Accounts\Models\User;
 use App\Platform\Mail\Application\MailConfigurationService;
@@ -245,4 +246,48 @@ test('smtp settings save with the optional fields left blank', function () {
         'option' => 'company_mail_timeout',
         'value' => '',
     ]);
+});
+
+test('the send dialog only exposes the active sender and leaves the transport untouched', function () {
+    config(['mail.from' => ['name' => 'Installation', 'address' => 'global@example.com']]);
+    CompanySetting::setSettings([
+        'use_custom_mail_config' => 'YES',
+        'company_from_name' => 'Company',
+        'company_from_mail' => 'company@example.com',
+        'company_mail_password' => 'not-for-the-dialog',
+    ], $this->companyId);
+
+    getJson('/api/v1/company/mail/config')->assertOk()->assertExactJson([
+        'from_name' => 'Company',
+        'from_mail' => 'company@example.com',
+    ]);
+
+    expect(config('mail.from.address'))->toBe('global@example.com');
+
+    CompanySetting::setSettings(['use_custom_mail_config' => 'NO'], $this->companyId);
+    getJson('/api/v1/company/mail/config')->assertOk()->assertExactJson([
+        'from_name' => 'Installation',
+        'from_mail' => 'global@example.com',
+    ]);
+});
+
+test('a previous company transport cannot leak its sender into another company defaults', function () {
+    config(['mail.from' => ['name' => 'Installation', 'address' => 'global@example.com']]);
+    $other = Company::factory()->create();
+    CompanySetting::setSettings([
+        'use_custom_mail_config' => 'YES',
+        'company_mail_driver' => 'smtp',
+        'company_from_name' => 'Other',
+        'company_from_mail' => 'other@example.com',
+    ], $other->id);
+
+    $service = app(MailConfigurationService::class);
+    $service->applyCompanyConfig($other->id);
+
+    expect(config('mail.from.address'))->toBe('other@example.com')
+        ->and($service->getDefaultConfig($this->companyId))->toBe([
+            'from_name' => 'Installation',
+            'from_mail' => 'global@example.com',
+        ])
+        ->and(config('mail.from.address'))->toBe('other@example.com');
 });

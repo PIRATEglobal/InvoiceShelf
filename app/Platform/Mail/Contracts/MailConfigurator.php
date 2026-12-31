@@ -23,5 +23,5 @@ interface MailConfigurator
      *
      * @return array{from_name: mixed, from_mail: mixed}
      */
-    public function getDefaultConfig(): array;
+    public function getDefaultConfig(int|string|null $companyId = null): array;
 }

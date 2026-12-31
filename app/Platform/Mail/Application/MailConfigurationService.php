@@ -127,11 +127,30 @@ class MailConfigurationService implements MailConfigurator
         );
     }
 
-    public function getDefaultConfig(): array
+    public function getDefaultConfig(int|string|null $companyId = null): array
     {
+        // A previous send may have applied another company's transport to this worker.
+        $from = $this->installation['mail']['from'] ?? config('mail.from');
+        $defaults = [
+            'from_name' => $from['name'] ?? null,
+            'from_mail' => $from['address'] ?? null,
+        ];
+
+        if ($companyId === null) {
+            return $defaults;
+        }
+
+        $settings = CompanySetting::getSettings([
+            'use_custom_mail_config', 'company_from_name', 'company_from_mail',
+        ], $companyId);
+
+        if ($settings->get('use_custom_mail_config') !== 'YES') {
+            return $defaults;
+        }
+
         return [
-            'from_name' => $this->getDefaultValue('from_name'),
-            'from_mail' => $this->getDefaultValue('from_mail'),
+            'from_name' => $settings->get('company_from_name') ?? $defaults['from_name'],
+            'from_mail' => $settings->get('company_from_mail') ?? $defaults['from_mail'],
         ];
     }
 
