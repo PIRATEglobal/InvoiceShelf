@@ -10,8 +10,8 @@ GIT_INDEX_FILE="$scratch/index" git -C "$host" read-tree "$target"
 GIT_INDEX_FILE="$scratch/index" git -C "$host" checkout-index -a --prefix="$scratch/"
 if [[ $(uname) == Darwin ]]; then cp -cR "$host/vendor" "$scratch/vendor"; else cp -R "$host/vendor" "$scratch/vendor"; fi
 "$host/vendor/bin/invoiceshelf-module" validate-package "$PWD"
-mkdir -p "$scratch/Modules/BankReconciliation"
-cp -R app database dist module.json composer.json "$scratch/Modules/BankReconciliation/"
+php "$scratch/extensions/link-module.php" BankReconciliation --check
+"$host/vendor/bin/invoiceshelf-module" validate-package "$scratch/Modules/BankReconciliation"
 cp tests/BankTest.php "$scratch/tests/Feature/"
 cp tests/race.php "$scratch/"
 cd "$scratch"
@@ -21,7 +21,9 @@ export DB_DATABASE="$(pwd -P)/cold.sqlite" APP_KEY="base64:$(php -r 'echo base64
 touch "$DB_DATABASE"
 php artisan migrate --force >/dev/null
 php -r 'require "vendor/autoload.php"; $app=require "bootstrap/app.php"; $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap(); App\Platform\Operations\Installation\Application\InstallationState::setCurrentVersion();'
+test "$(php artisan route:list --path=bank-reconciliation --json | php -r 'echo count(json_decode(stream_get_contents(STDIN),true));')" = 0
 php artisan install:module BankReconciliation 0.1.0
+php artisan modules:reconcile
 php artisan route:cache
 php artisan route:list --path=bank-reconciliation
 test "$(php artisan route:list --path=bank-reconciliation --json | php -r 'echo count(json_decode(stream_get_contents(STDIN),true));')" = 7

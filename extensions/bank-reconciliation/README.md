@@ -1,6 +1,6 @@
 # Banking für InvoiceShelf 3
 
-Eigenständiges Modul im selben Repository. [Entscheidungen und Abnahme](PLAN.md). Entwicklungsstand 0.1. Die Dateien unter app, database, dist sowie composer.json und module.json bilden das Modul BankReconciliation. Die Quellablage unter extensions installiert oder aktiviert es nicht automatisch. Kein zusätzlicher Laufzeitdienst.
+Eigenständiges Modul im selben Repository. [Entscheidungen und Abnahme](PLAN.md). Entwicklungsstand 0.1. Die Dateien unter app, database, dist sowie composer.json und module.json bilden das Modul BankReconciliation. Der Fork liefert den Code über einen relativen Link in Modules aus. [Einmalige Einrichtung und Updates](../BUNDLED.md). Die Aktivierung bleibt explizit. Kein zusätzlicher Laufzeitdienst.
 
 ## Bedienung
 
