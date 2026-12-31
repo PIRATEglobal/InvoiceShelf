@@ -2,6 +2,8 @@
 
 Dies ist der Einstieg für den gesamten Fork. Die Detailentscheidungen haben jeweils eine führende Liste. Eine zusammengeführte Änderung belegt den Codezustand im Fork, keine Installation und keine fachliche Abnahme. Kundendaten, Mailadressen, Kontoauszüge und produktive Einzelbelege bleiben außerhalb des öffentlichen Repositorys.
 
+[P0 und P1 für alle vier Module](security/TASK_LEDGER.md)
+
 ## Frühere Entscheidungen und aktueller Umfang
 
 | ID | Stand | Ergebnis und verbleibende Grenze |

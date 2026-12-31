@@ -42,9 +42,9 @@ node tests/packages.mjs "$scratch/tests/Feature/draft.json"
       cp -R "$STUDIO_EINVOICE/$part" Modules/EInvoicing/
     done
     cp "$host/extensions/template-editor/tests/einvoice.php" .
-    if [[ -n "${CONFORMANCE_GOTENBERG_HOST:-}" ]]; then
-      cp "$host/extensions/template-editor/dist/"{Pur,Klar,Edition}.preset.json tests/Feature/
-    fi
+  fi
+  if [[ -f einvoice.php && -n "${CONFORMANCE_GOTENBERG_HOST:-}" ]]; then
+    cp "$host/extensions/template-editor/dist/"{Pur,Klar,Edition}.preset.json tests/Feature/
   fi
   if [[ -n "${STUDIO_HOST_BUILD:-}" ]]; then
     test -f "$STUDIO_HOST_BUILD/manifest.json"
