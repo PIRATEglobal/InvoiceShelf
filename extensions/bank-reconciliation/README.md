@@ -75,3 +75,5 @@ Standardmäßig nur Vorschau. Mit zusätzlichem --commit werden fehlerfreie Vors
 [Task Ledger](TASK_LEDGER.md) · [Page Audit](PAGE_AUDIT.md) · [Weitere Prüfungen](FUTURE_IMPROVEMENTS.md)
 
 Beim Lösen einer Belegverknüpfung muss der Client zusätzlich zu action unlink das Feld document mit dem angezeigten Belegschlüssel senden. Eine zwischenzeitlich geänderte Zuordnung führt zu HTTP 409. Das Feld alternatives ist auf zehn Hinweise begrenzt. Die vollständige Rechnungsauswahl bleibt unter choices verfügbar. Die neue Indexmigration betrifft ausschließlich br_entries.
+
+Für die optionale Hostprobe BR_HOST_BUILD auf den absoluten Pfad zum lokal erzeugten public/build desselben Hoststands setzen und bash probe.sh HEAD starten. Dieser Lauf nutzt eine temporäre lokale Kopie, Testdaten und die installierten Playwright-Browser. Er benötigt den lokalen Loopback-Zugriff. Ohne diese Variable prüft das Skript zusätzlich dreimal konkurrierende Buchungsversuche über den Controller. Beide Varianten separat ausführen.

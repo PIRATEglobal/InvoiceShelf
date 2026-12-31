@@ -31,6 +31,20 @@ final class BankController
         return DB::table('br_accounts')->where('company_id', $company);
     }
 
+    // SQLite ignores FOR UPDATE. Acquire the writer slot before the first
+    // transaction read to avoid a deadlock between concurrent read upgrades.
+    private function lockAccount(int $company, int $account): object
+    {
+        $query = $this->accounts($company)->where('id', $account);
+        if (DB::connection()->getDriverName() === 'sqlite') {
+            $query->update(['id' => DB::raw('id')]);
+        }
+        $bank = $query->lockForUpdate()->first();
+        abort_unless($bank, 404);
+
+        return $bank;
+    }
+
     private function reply(array $result)
     {
         return response()->json($result)->header('Cache-Control', 'private, no-store');
@@ -113,7 +127,7 @@ final class BankController
         }
 
         return DB::transaction(function () use ($r, $company, $account, $write, $actor, $feed) {
-            $bank = $this->accounts($company)->where('id', $account)->lockForUpdate()->first();
+            $bank = $write ? $this->lockAccount($company, $account) : $this->accounts($company)->where('id', $account)->first();
             abort_unless($bank, 404);
             $p = $feed ?? Statement::read($r->json()->all(), $bank->profile);
             if (in_array($p['source'], ['camt', 'qonto'], true)) {
@@ -253,7 +267,7 @@ final class BankController
         $v = $r->validate(['action' => 'required|in:book,ignore,link,unlink', 'document' => 'required_if:action,link,unlink|string|max:100', 'invoice' => 'required_if:action,book|integer', 'revision' => 'required_if:action,book|string', 'reason' => 'nullable|string|max:240', 'distinct' => 'boolean']);
 
         return DB::transaction(function () use ($v, $companyId, $account, $entry, $actor) {
-            abort_unless($this->accounts($companyId)->where('id', $account)->lockForUpdate()->first(), 404);
+            $this->lockAccount($companyId, $account);
             $q = DB::table('br_entries')->where(['id' => $entry, 'account_id' => $account]);
             $row = $q->lockForUpdate()->first();
             abort_unless($row, 404);

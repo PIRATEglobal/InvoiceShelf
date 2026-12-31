@@ -25,10 +25,21 @@ php artisan install:module BankReconciliation 0.1.0
 php artisan route:cache
 php artisan route:list --path=bank-reconciliation
 test "$(php artisan route:list --path=bank-reconciliation --json | php -r 'echo count(json_decode(stream_get_contents(STDIN),true));')" = 6
-php race.php seed
-php race.php claim >first.result & first=$!
-php race.php claim >second.result & second=$!
-wait "$first"
-wait "$second"
-test "$(cat first.result second.result)" = 01 || test "$(cat first.result second.result)" = 10
-echo 'SQLite entry claim OK'
+touch probe-temporary-checkout
+php "$host/extensions/bank-reconciliation/tests/roles.php"
+if [[ -z "${BR_HOST_BUILD:-}" ]]; then
+  php race.php seed
+  cp cold.sqlite seeded.sqlite
+  for run in 1 2 3; do
+    cp seeded.sqlite cold.sqlite
+    php race.php first "$run" >first.result & first=$!
+    php race.php second "$run" >second.result & second=$!
+    wait "$first"
+    wait "$second"
+    php race.php verify
+  done
+else
+  test -f "$BR_HOST_BUILD/manifest.json"
+  cp -R "$BR_HOST_BUILD" public/build
+  node "$host/extensions/bank-reconciliation/tests/host.mjs"
+fi

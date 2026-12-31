@@ -47,7 +47,7 @@
 | 11 | Bestand | Teilweise | Bestehende Templates bleiben bestehen. Keine automatische Blade-Ausführung. Übernahmeassistent und Freigabe je Vorlage fehlen. |
 | 12 | Firmenprofil | Teilweise | Unternehmensprofil und Bilddaten werden bei Veröffentlichung festgeschrieben. Ein zentraler Designstand für mehrere Vorlagen fehlt. |
 | 13 | Serien | Lokal | Erzeugte Serienentwürfe und Klone übernehmen die aktuelle veröffentlichte Version. Bestandsentwürfe behalten ihre Zuordnung bis zum bestätigten Wechsel. |
-| 14 | Öffentliches Projekt | Teilweise | Allgemeiner Code lokal. Keine Veröffentlichung dieses Stands. Keine echten Kundendaten in den Mustern. |
+| 14 | Öffentliches Projekt | Erfüllt | Öffentlicher Fork, Studio über [PR 4](https://github.com/PIRATEglobal/InvoiceShelf/pull/4) in kontor integriert. Eine signierte Modulausgabe bleibt unter Punkt 2 separat offen. |
 | 15 | Prüfung | Lokal | Fehler blockieren. Kontrastwarnungen stehen im geprüften Stand und müssen beim Veröffentlichen bestätigt werden. |
 | 16 | Ausfall | Lokal | Eigenständige Ausgabe mit deaktiviertem Editor. Bei fehlender Vorlage und fehlendem Archiv sperrt der Fork die Ausgabe. |
 | 17 | Rechte | Lokal | Getrennte Rechte für Lesen, Bearbeiten, Veröffentlichen und Zuordnen. Bankzugriff, Belegrechte und OAuth-Schreibzugriff werden zusätzlich geprüft. |
@@ -138,7 +138,7 @@ Die Nummern verweisen auf die Nachweise und offenen Kriterien in der Tabelle. Di
 - [ ] 11 · Bestand · Teilweise
 - [ ] 12 · Firmenprofil · Teilweise
 - [x] 13 · Serien · Lokal
-- [ ] 14 · Öffentliches Projekt · Teilweise
+- [x] 14 · Öffentliches Projekt · Öffentlicher Fork und Merge geprüft
 - [x] 15 · Prüfung · Lokal
 - [x] 16 · Ausfall · Lokal
 - [x] 17 · Rechte · Lokal
