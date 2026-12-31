@@ -31,7 +31,7 @@ Der separierte lokale Kandidat hat SHA-256 9fa8ea2609d25188f34d1ff98bbd979ca1be4
 | jms/serializer | 3.32.9 | 3.33.0 |
 | phpstan/phpdoc-parser | 2.3.6 | 2.6.1 |
 
-Der separate Audit des ausgelieferten Kandidaten ergab null Hinweise. Im vollständigen Composer-Entwicklungsprojekt wurden 89 Hinweise zu 14 Paketen gemeldet. Die Ergebnisse sind getrennt zu bewerten. Der externe Audit für den Host mit pnpm wurde zuvor durch die automatische Freigabeprüfung abgelehnt. Keine vollständige Sicherheitsfreigabe.
+Der aktualisierte lokale Build ergab bei Composer null Meldungen für das Bundle (vorher sieben) und null für das gesamte Entwicklungsprojekt (vorher 89). Die 79 Modultests, 13 Schematron-Tests und die SDK-Paketprüfung bestanden. Ein zweiter Build aus den geprüften Eingaben erzeugte bytegleiche Dateien in bundle und dist. Der getrennte [Offline-Audit](../security/README.md) prüft vier Frontend-Lockfiles. Der Build ist ein lokaler Kandidat ohne offizielle Signatur. Er ersetzt kein installiertes Modul.
 
 ## Wiederholung bei Updates
 

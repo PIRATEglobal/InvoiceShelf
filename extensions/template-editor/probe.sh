@@ -45,7 +45,7 @@ cp -R app/Runtime "$scratch/Modules/TemplateEditor/app/"
 cp resources/studio.blade.php "$scratch/Modules/TemplateEditor/resources/"
 cp tests/race.php "$scratch/"
 cp tests/PreviewProbe.php tests/EditorProbeTest.php tests/DraftProbe.php tests/InstalledProbe.php "$scratch/tests/Feature/"
-if [[ -n "${STUDIO_COMPARE:-}" ]]; then
+if [[ -n "${STUDIO_COMPARE:-}" || "${STUDIO_SOAK:-}" == 1 ]]; then
   cp dist/{Pur,Klar,Edition}.preset.json "$scratch/tests/Feature/"
   cp dist/*.layout.json "$scratch/Modules/TemplateEditor/dist/"
   cp tests/print.blade.php tests/PrintProbe.php "$scratch/tests/Feature/"
@@ -58,9 +58,14 @@ cd "$scratch"
 touch probe-temporary-checkout
 export APP_ENV=testing DB_CONNECTION=sqlite DB_DATABASE=:memory: MAIL_MAILER=array QUEUE_CONNECTION=sync
 echo "Testing $target"
-if [[ "${STUDIO_RELEASE_ONLY:-}" == 1 ]]; then
+if [[ "${STUDIO_RELEASE_ONLY:-}" == 1 && "${STUDIO_SOAK:-}" != 1 ]]; then
   php vendor/bin/pest tests/Feature/EditorProbeTest.php --compact --filter="release approval"
   cp published.pdf "$host/extensions/template-editor/dist/published.pdf"
+  exit 0
+fi
+if [[ "${STUDIO_SOAK:-}" == 1 ]]; then
+  php -d memory_limit=128M vendor/bin/pest tests/Feature/EditorProbeTest.php --compact --filter='repeated server previews|repeated invoice mail'
+  php -r 'foreach (["batch","mail"] as $type) { $samples=json_decode(file_get_contents("$type-memory.json")); printf("%s %d cycles, first %.1f MiB, peak %.1f MiB\n",$type,count($samples),$samples[0]/1048576,max($samples)/1048576); }'
   exit 0
 fi
 php race.php 0

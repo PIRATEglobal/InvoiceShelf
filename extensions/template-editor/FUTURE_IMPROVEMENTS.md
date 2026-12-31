@@ -101,7 +101,8 @@ Ein Haken gilt für den beschriebenen Umfang am geprüften Stand. Für eine spä
 - [x] Entzug von Lese- und Bearbeitungsrechten bei Folgeanfragen geprüft.
 - [x] Systemdiagnose mit neu aufgebauter Artisan-Anwendung in beiden Installationsproben ausgeführt.
 - [x] Dialogfokus und Rückgabe per Escape in Chromium und WebKit geprüft.
-- [x] Vollständiger lokaler Host-Build mit Node 26 und pnpm 11.6, echte Anmeldung und CSRF-Test. Der getrennte externe Sicherheitsaudit ist weiterhin offen.
+- [x] Vollständiger lokaler Host-Build mit Node 26 und pnpm 11.6, echte Anmeldung und CSRF-Test. Der [lokale OSV-Abgleich](../security/README.md) umfasst Web, Mobile, Studio und E-Invoicing.
+- [x] 360 synthetische Studio- und Mailvorschauen in einem PHP-Prozess bei 128 MiB geprüft. Spitze 119,8 MiB.
 - [ ] Produktionsähnliche Renderlast mit Medien und echten Belegpfaden prüfen. Reserve beim Geometrievergleich verbessern.
 - [x] Anfang und Ende der sichtbaren Reihenfolge bei gesperrtem Verschieben erklären.
 - [ ] VoiceOver mit den neuen Dialogen prüfen.

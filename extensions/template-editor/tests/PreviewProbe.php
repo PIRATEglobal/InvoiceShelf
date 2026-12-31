@@ -1,6 +1,8 @@
 <?php
 
+use App\Domains\Accounts\Models\CompanySetting;
 use App\Domains\Accounts\Models\User;
+use App\Domains\Sales\Models\Invoice;
 use Illuminate\Support\Facades\DB;
 use InvoiceShelf\Modules\Contracts\Host\SettingsStore;
 use Laravel\Sanctum\Sanctum;
@@ -60,7 +62,11 @@ test('repeated server previews stay within the test worker budget', function () 
     Sanctum::actingAs($viewer, ['*']);
     $url = '/api/v1/template-editor/preview/'.$this->company->id.'/100';
     $memory = [];
-    for ($i = 0; $i < 12; $i++) {
+    $rounds = getenv('STUDIO_SOAK') === '1' ? 240 : 12;
+    for ($i = 0; $i < $rounds; $i++) {
+        if ($i && $i % 12 === 0) {
+            $this->travel(2)->minutes();
+        }
         $name = ['Edition', 'Pur', 'Klar'][$i % 3];
         $body = json_decode(file_get_contents(__DIR__."/$name.preset.json"));
         $result = $this->postJson($url, (array) $body)->assertOk();
@@ -74,3 +80,31 @@ test('repeated server previews stay within the test worker budget', function () 
     file_put_contents(base_path('batch-memory.json'), json_encode($memory));
     expect(max($memory))->toBeLessThan(128 * 1024 * 1024);
 });
+
+if (getenv('STUDIO_SOAK') === '1') {
+    test('repeated invoice mail attachments fit the worker budget', function () {
+        $module = Module::findOrFail('TemplateRuntime');
+        $module->enable();
+        $module->register();
+        $module->boot();
+        $id = $this->company->id;
+        CompanySetting::setSettings(['invoice_email_attachment' => 'YES', 'module.template-runtime.invoice_mail' => 'personal'], $id);
+        $invoice = Invoice::factory()->hasItems(4)->create(['company_id' => $id, 'template_name' => 'invoice1']);
+        $form = ['from' => 'sender@example.test', 'to' => 'buyer@example.test', 'subject' => 'Rechnung {INVOICE_NUMBER}', 'body' => 'Hallo!<br><br>{INVOICE_TOTAL}'];
+        $memory = [];
+        for ($i = 0; $i < 120; $i++) {
+            if ($i && $i % 10 === 0) {
+                $this->travel(2)->minutes();
+            }
+            $html = $this->getJson('/api/v1/invoices/'.$invoice->id.'/send/preview?'.http_build_query($form))->assertOk()->getContent();
+            preg_match('/data-studio-receipt="([a-f0-9]{64})"/', $html, $match);
+            $pdf = $this->get('/api/v1/template-runtime/attachment/'.$invoice->id, ['X-Studio-Preview' => $match[1]])->assertOk()->getContent();
+            expect($pdf)->toStartWith('%PDF-');
+            unset($pdf,$html);
+            gc_collect_cycles();
+            $memory[] = memory_get_peak_usage(true);
+        }
+        file_put_contents(base_path('mail-memory.json'), json_encode($memory));
+        expect(max($memory))->toBeLessThan(128 * 1024 * 1024);
+    });
+}
