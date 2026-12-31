@@ -52,15 +52,8 @@ if (is_link($einvoice) || is_link($einvoice.'/bundle') || ! is_file($einvoice.'/
 PackageValidator::validate($einvoice);
 
 // The host lock changes bundle.json. Pin the executable payload independently.
-$files = [];
-foreach ($fs->allFiles($einvoice.'/bundle', true) as $file) {
-    $relative = str_replace(DIRECTORY_SEPARATOR, '/', $file->getRelativePathname());
-    if ($relative !== 'bundle.json') {
-        $files[$relative] = hash_file('sha256', $file->getPathname()).'  '.$relative."\n";
-    }
-}
-ksort($files, SORT_STRING);
+require_once __DIR__.'/bundle-fingerprint.php';
 $expected = trim($fs->get(__DIR__.'/security/e-invoicing/bundle.sha256'));
-if (! hash_equals($expected, hash('sha256', implode('', $files)))) {
+if (! hash_equals($expected, bundleFingerprint($einvoice.'/bundle'))) {
     throw new RuntimeException('Unexpected E-Invoicing dependencies. Review the SDK output before updating the checksum.');
 }
