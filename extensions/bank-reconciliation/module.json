@@ -24,7 +24,7 @@
     "extensions": [
       "ext-json",
       "ext-fileinfo",
-      "ext-mbstring"
+      "ext-mbstring", "ext-simplexml"
     ]
   },
   "module_dependencies": {},

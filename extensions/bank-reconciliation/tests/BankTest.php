@@ -5,6 +5,7 @@ use App\Domains\Accounts\Models\User;
 use App\Domains\Money\Models\Currency;
 use App\Domains\Purchases\Models\Expense;
 use App\Domains\Sales\Models\Invoice;
+use Illuminate\Support\Env;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -146,4 +147,77 @@ test('cannot suppress pending status and repeat mapping is deterministic', funct
     $input['map'] = array_reverse($input['map'], true);
     $this->postJson($url.'/import', $input + ['review' => $p['review']])->assertOk()->assertJsonPath('added', 1);
     $this->postJson($url.'/preview', ['csv' => base64_encode("D;W;R\n31.12.2026;-3,14;RE-112"), 'booked_eur' => true])->assertOk()->assertJsonPath('rows.0.cents', -314);
+});
+test('GLS CAMT 08 account binding, reversals, grouped entries and repeat import', function () {
+    $a = $this->postJson($this->url.'/accounts', ['name' => 'GLS'])->assertOk()->json('a');
+    $url = $this->url.'/'.$a;
+    $xml = <<<'XML'
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.08"><BkToCstmrStmt><Stmt><Acct><Id><IBAN>DE00000000000000000001</IBAN></Id></Acct>
+<Ntry><Amt Ccy="EUR">12.34</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>2026-02-01</Dt></BookgDt><AcctSvcrRef>ref1</AcctSvcrRef><NtryDtls><TxDtls><RltdPties><Cdtr><Pty><Nm>Beispiel</Nm></Pty></Cdtr></RltdPties><RmtInf><Ustrd>EXP-12</Ustrd><Ustrd>Feb</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry>
+<Ntry><Amt Ccy="EUR">12.34</Amt><CdtDbtInd>CRDT</CdtDbtInd><RvslInd>true</RvslInd><Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>2026-02-02</Dt></BookgDt></Ntry>
+<Ntry><Amt Ccy="EUR">201.20</Amt><CdtDbtInd>CRDT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>2026-02-02</Dt></BookgDt><NtryDtls><TxDtls/><TxDtls/></NtryDtls></Ntry>
+</Stmt></BkToCstmrStmt></Document>
+XML;
+    $input = ['camt' => base64_encode($xml)];
+    $p = $this->postJson($url.'/preview', $input)->assertOk()->assertJsonPath('rows.0.cents', -1234)->assertJsonPath('rows.0.reference', 'EXP-12 Feb')->assertJsonPath('rows.0.payer', 'Beispiel')->assertJsonPath('rows.1.hold', 'Storno')->assertJsonPath('rows.2.hold', 'Sammelbuchung')->json();
+    $this->postJson($url.'/import', $input + ['review' => $p['review']])->assertOk()->assertJsonPath('added', 3);
+    $this->postJson($url.'/preview', $input)->assertOk()->assertJsonPath('added', 0);
+    $this->postJson($url.'/preview', ['camt' => base64_encode(str_replace('00001<', '00002<', $xml))])->assertStatus(409);
+    $this->postJson($url.'/preview', ['camt' => base64_encode('<!DOCTYPE Document>'.$xml)])->assertStatus(422);
+    $old = str_replace(['001.08', '<Cd>BOOK</Cd>'], ['001.02', 'BOOK'], $xml);
+    expect(Statement::read(['camt' => base64_encode($old)], null)['rows'][0]['cents'])->toBe(-1234);
+});
+test('Qonto v2 reads scoped pages again on confirmation, ignores local card currency and rejects drift', function () {
+    $a = $this->postJson($this->url.'/accounts', ['name' => 'Qonto'])->assertOk()->json('a');
+    $url = $this->url.'/'.$a;
+    $input = ['qonto' => ['from' => '2026-05-01', 'to' => '2026-05-31']];
+    $this->postJson($url.'/preview', $input)->assertStatus(422);
+    $prefix = 'BANK_QONTO_'.$this->company.'_'.$a.'_';
+    $env = Env::getRepository();
+    $env->set($prefix.'ACCOUNT_ID', 'demo-id');
+    $env->set($prefix.'AUTHORIZATION', 'Bearer fake-test');
+    try {
+        $drift = false;
+        Http::fake(function ($req) use (&$drift) {
+            $page = (int) $req['page'];
+            expect($req->method())->toBe('GET')->and($req->url())->toStartWith('https://thirdparty.qonto.com/v2/transactions?')->and($req['bank_account_id'])->toBe('demo-id')->and($req->hasHeader('Authorization', 'Bearer fake-test'))->toBeTrue();
+
+            return Http::response(['transactions' => [['bank_account_id' => 'demo-id', 'id' => 'entry-'.$page, 'status' => 'completed', 'side' => $page === 1 ? 'debit' : 'credit', 'currency' => 'EUR', 'amount_cents' => $drift ? 175 : 174, 'local_currency' => 'USD', 'local_amount_cents' => 200, 'settled_at' => '2026-04-30T22:30:00.000Z', 'reference' => 'test-'.$page]], 'meta' => ['current_page' => $page, 'next_page' => $page === 1 ? 2 : null, 'total_count' => 2]]);
+        });
+        $this->getJson($this->url)->assertJsonPath('rights.qonto', true);
+        $p = $this->postJson($url.'/preview', $input)->assertOk()->assertJsonPath('rows.0.day', '2026-05-01')->assertJsonPath('rows.0.cents', -174)->assertJsonPath('rows.1.cents', 174)->json();
+        $drift = true;
+        $this->postJson($url.'/import', $input + ['review' => $p['review']])->assertStatus(409);
+        $drift = false;
+        $this->postJson($url.'/import', $input + ['review' => $p['review']])->assertOk()->assertJsonPath('added', 2);
+        $this->postJson($url.'/preview', $input)->assertJsonPath('added', 0);
+        $this->postJson($url.'/preview', ['qonto' => ['from' => '2026-01-01', 'to' => '2026-05-31']])->assertStatus(422);
+    } finally {
+        $env->clear($prefix.'ACCOUNT_ID');
+        $env->clear($prefix.'AUTHORIZATION');
+    }
+});
+test('GLS CSV prioritizes remittance over booking type and preserves counterparty', function () {
+    $data = "Bezeichnung Auftragskonto;Buchungstag;Valutadatum;Name des Zahlungsbeteiligten;Buchungstext;Verwendungszweck;Betrag;Währung\r\nGiro;31.12.2026;30.12.2026;Beispiel;Gutschrift;RE-111;1.234,56;EUR";
+    $p = Statement::read(['csv' => base64_encode(mb_convert_encoding($data, 'Windows-1252', 'UTF-8')), 'booked_eur' => true], null);
+    expect($p['rows'][0])->toMatchArray(['day' => '2026-12-31', 'payer' => 'Beispiel', 'reference' => 'RE-111', 'cents' => 123456]);
+});
+test('empty Qonto statement and interrupted pagination cannot create bookings', function () {
+    $a = $this->postJson($this->url.'/accounts', ['name' => 'Testbank'])->assertOk()->json('a');
+    $prefix = 'BANK_QONTO_'.$this->company.'_'.$a.'_';
+    $env = Env::getRepository();
+    $env->set($prefix.'ACCOUNT_ID', 'demo-id');
+    $env->set($prefix.'AUTHORIZATION', 'Bearer fake-test');
+    try {
+        Http::fakeSequence()->push(['transactions' => [], 'meta' => ['current_page' => 1, 'total_count' => 0, 'next_page' => null]])->push(['transactions' => [], 'meta' => ['current_page' => 1, 'total_count' => 2, 'next_page' => null]])->push([], 302, ['Location' => 'https://example.invalid/']);
+        $input = ['qonto' => ['from' => '2026-12-01', 'to' => '2026-12-31']];
+        $url = $this->url.'/'.$a.'/preview';
+        $this->postJson($url, $input)->assertOk()->assertJsonPath('added', 0);
+        $this->postJson($url, $input)->assertStatus(409);
+        $this->postJson($url, $input)->assertStatus(502);
+        expect(DB::table('br_entries')->count())->toBe(0);
+    } finally {
+        $env->clear($prefix.'ACCOUNT_ID');
+        $env->clear($prefix.'AUTHORIZATION');
+    }
 });

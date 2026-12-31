@@ -7,9 +7,9 @@ use Illuminate\Support\Facades\Validator;
 final class Statement
 {
     private const ALIASES = [
-        'date' => ['buchungstag', 'buchungsdatum', 'datum', 'bookingdate', 'date', 'bookedat', 'settledat'],
-        'amount' => ['betrag', 'betrageur', 'amount', 'amounteur', 'umsatz', 'betragineur', 'value'],
-        'payer' => ['auftraggeber', 'zahlungspflichtiger', 'name', 'payer', 'counterparty', 'partnername', 'absender', 'empfänger', 'begünstigterzahlungspflichtiger', 'zahlungspartner', 'begünstigter', 'empfaenger', 'zahlungsbeteiligter', 'auftraggeberempfänger', 'counterpartyname'],
+        'date' => ['buchungstag', 'buchungsdatumortzeit', 'settlementdate', 'abrechnungsdatum', 'buchungsdatum', 'datum', 'bookingdate', 'date', 'bookedat', 'settledat'],
+        'amount' => ['betrag', 'betraginklsteuern', 'amountinclvat', 'amountincludingvat', 'betrageur', 'amount', 'amounteur', 'umsatz', 'betragineur', 'value'],
+        'payer' => ['auftraggeber', 'zahlungspflichtiger', 'name', 'payer', 'counterparty', 'partnername', 'absender', 'empfänger', 'begünstigterzahlungspflichtiger', 'zahlungspartner', 'begünstigter', 'empfaenger', 'zahlungsbeteiligter', 'namedeszahlungsbeteiligten', 'zahlungsbeteiligtername', 'gegenpartei', 'counterpartyname', 'namedergegenpartei', 'auftraggeberempfänger'],
         'reference' => ['verwendungszweck', 'reference', 'purpose', 'beschreibung', 'description', 'buchungstext', 'paymentreference', 'remittanceinformation'],
         'currency' => ['währung', 'waehrung', 'currency', 'whrg', 'currencycode'],
         'id' => ['transaktionsid', 'id', 'umsatzid', 'transactionid', 'bankid', 'buchungsid'],
@@ -44,14 +44,19 @@ final class Statement
         throw new \InvalidArgumentException('Ungültiges Buchungsdatum');
     }
 
-    public static function read(array $input, ?string $saved): array
+    public static function read(array $input, ?string $saved, bool $camt = false): array
     {
+        if (array_key_exists('camt', $input)) {
+            abort_if(! is_string($input['camt']) || isset($input['csv']) || isset($input['transactions']), 422);
+
+            return Camt::read($input['camt']);
+        }
         $api = isset($input['transactions']);
         Validator::make($input, [
             'csv' => [$api ? 'prohibited' : 'required', 'string', 'max:2800000'],
             'transactions' => [$api ? 'required' : 'prohibited', 'array', 'list', 'max:1000'],
             'transactions.*' => ['array:date,amount,currency,id,status,reference,payer'],
-            'transactions.*.id' => ['required', 'string'], 'transactions.*.currency' => ['required', 'string'], 'transactions.*.status' => ['required', 'string'],
+            'transactions.*.id' => [$camt ? 'present' : 'required', 'string'], 'transactions.*.currency' => ['required', 'string'], 'transactions.*.status' => ['required', 'string'],
             'map' => ['sometimes', 'array:date,amount,currency,id,status,reference,payer'], 'map.*' => ['nullable', 'integer', 'min:0', 'max:99'],
             'delimiter' => ['nullable', 'in:comma,semicolon,tab'], 'booked_eur' => ['sometimes', 'boolean'],
         ])->validate();
@@ -103,6 +108,9 @@ final class Statement
             } else {
                 foreach (self::ALIASES as $key => $aliases) {
                     $indexes = array_keys(array_filter($headers, fn ($h) => in_array(self::clean($h), $aliases, true)));
+                    if ($key === 'reference' && count($indexes) > 1) {
+                        $indexes = array_values(array_filter($indexes, fn ($i) => self::clean($headers[$i]) === 'verwendungszweck'));
+                    }
                     if (count($indexes) === 1) {
                         $map[$key] = $indexes[0];
                     }
@@ -158,11 +166,13 @@ final class Statement
                     if (! preg_match('/^[A-Z]{3}$/D', $currency)) {
                         throw new \InvalidArgumentException('Ungültiger Währungscode');
                     }
-                    if (! in_array($status, ['gebucht', 'booked', 'completed', 'settled', 'pending', 'vorgemerkt', 'rejected', 'storniert', 'cancelled'], true)) {
+                    if (! in_array($status, ['gebucht', 'booked', 'completed', 'settled', 'pending', 'vorgemerkt', 'batch', 'rejected', 'storniert', 'cancelled'], true)) {
                         throw new \InvalidArgumentException('Unbekannter Buchungsstatus');
                     }
                     $skip = null;
                     $hold = match (true) {
+                        $status === 'batch' => 'Sammelbuchung',
+                        $status === 'storniert' => 'Storno',
                         ! in_array($status, ['gebucht', 'booked', 'completed', 'settled'], true) => 'Nicht gebucht',
                         $currency !== 'EUR' => 'Fremdwährung',
                         $cents === 0 => 'Nullbetrag',

@@ -48,14 +48,14 @@ return function render(_ctx, _cache) {
                     type: "file",
                     ref: "picker",
                     hidden: "",
-                    accept: ".csv,text/csv",
+                    accept: ".csv,.xml,text/csv,application/xml",
                     onChange: _ctx.file
                   }, null, 40 /* PROPS, NEED_HYDRATION */, ["onChange"]),
                   _createElementVNode("button", {
                     class: "primary",
                     disabled: _ctx.busy,
                     onClick: $event => (_ctx.$refs.picker.click())
-                  }, "CSV importieren", 8 /* PROPS */, ["disabled", "onClick"])
+                  }, "CSV / CAMT importieren", 8 /* PROPS */, ["disabled", "onClick"])
                 ], 64 /* STABLE_FRAGMENT */))
               : _createCommentVNode("v-if", true)
           ]))
@@ -117,9 +117,40 @@ return function render(_ctx, _cache) {
                 ])
               ], 40 /* PROPS, NEED_HYDRATION */, ["onSubmit"]))
             : _createCommentVNode("v-if", true),
+          (_ctx.data.rights.qonto && !_ctx.form)
+            ? (_openBlock(), _createElementBlock("form", {
+                key: 1,
+                class: "bar",
+                onSubmit: _withModifiers(_ctx.qonto, ["prevent"])
+              }, [
+                _createElementVNode("label", null, [
+                  _createTextVNode("Von "),
+                  _withDirectives(_createElementVNode("input", {
+                    required: "",
+                    type: "date",
+                    "onUpdate:modelValue": $event => ((_ctx.from) = $event)
+                  }, null, 8 /* PROPS */, ["onUpdate:modelValue"]), [
+                    [_vModelText, _ctx.from]
+                  ])
+                ]),
+                _createElementVNode("label", null, [
+                  _createTextVNode("Bis "),
+                  _withDirectives(_createElementVNode("input", {
+                    required: "",
+                    type: "date",
+                    min: _ctx.from,
+                    "onUpdate:modelValue": $event => ((_ctx.to) = $event)
+                  }, null, 8 /* PROPS */, ["min", "onUpdate:modelValue"]), [
+                    [_vModelText, _ctx.to]
+                  ])
+                ]),
+                _createElementVNode("button", null, "Qonto abrufen"),
+                _createElementVNode("small", null, "Abgeschlossene Umsätze · maximal 31 Tage")
+              ], 40 /* PROPS, NEED_HYDRATION */, ["onSubmit"]))
+            : _createCommentVNode("v-if", true),
           (_ctx.form)
             ? (_openBlock(), _createElementBlock("section", {
-                key: 1,
+                key: 2,
                 class: "panel"
               }, [
                 _createElementVNode("header", null, [
@@ -128,53 +159,60 @@ return function render(_ctx, _cache) {
                     onClick: $event => (_ctx.form=_ctx.preview=null)
                   }, "Abbrechen", 8 /* PROPS */, ["onClick"])
                 ]),
-                _createElementVNode("div", { class: "mapping" }, [
-                  _createElementVNode("label", null, [
-                    _createTextVNode("Trennzeichen"),
-                    _withDirectives(_createElementVNode("select", {
-                      "onUpdate:modelValue": $event => ((_ctx.form.delimiter) = $event),
-                      onChange: $event => {_ctx.form.map={};_ctx.remap()}
-                    }, [
-                      _createElementVNode("option", { value: "comma" }, "Komma"),
-                      _createElementVNode("option", { value: "semicolon" }, "Semikolon"),
-                      _createElementVNode("option", { value: "tab" }, "Tabulator")
-                    ], 40 /* PROPS, NEED_HYDRATION */, ["onUpdate:modelValue", "onChange"]), [
-                      [_vModelSelect, _ctx.form.delimiter]
-                    ])
-                  ]),
-                  (_ctx.preview)
-                    ? (_openBlock(true), _createElementBlock(_Fragment, { key: 0 }, _renderList(_ctx.columns, (label, key) => {
-                        return (_openBlock(), _createElementBlock("label", null, [
-                          _createTextVNode(_toDisplayString(label), 1 /* TEXT */),
+                (_ctx.form.csv)
+                  ? (_openBlock(), _createElementBlock(_Fragment, { key: 0 }, [
+                      _createElementVNode("div", { class: "mapping" }, [
+                        _createElementVNode("label", null, [
+                          _createTextVNode("Trennzeichen"),
                           _withDirectives(_createElementVNode("select", {
-                            "onUpdate:modelValue": $event => ((_ctx.form.map[key]) = $event),
-                            onChange: $event => (_ctx.remap())
+                            "onUpdate:modelValue": $event => ((_ctx.form.delimiter) = $event),
+                            onChange: $event => {_ctx.form.map={};_ctx.remap()}
                           }, [
-                            _createElementVNode("option", { value: null }, "Nicht zugeordnet"),
-                            (_openBlock(true), _createElementBlock(_Fragment, null, _renderList(_ctx.preview.profile.headers, (h, i) => {
-                              return (_openBlock(), _createElementBlock("option", { value: i }, _toDisplayString(i+1) + " · " + _toDisplayString(h), 9 /* TEXT, PROPS */, ["value"]))
-                            }), 256 /* UNKEYED_FRAGMENT */))
+                            _createElementVNode("option", { value: "comma" }, "Komma"),
+                            _createElementVNode("option", { value: "semicolon" }, "Semikolon"),
+                            _createElementVNode("option", { value: "tab" }, "Tabulator")
                           ], 40 /* PROPS, NEED_HYDRATION */, ["onUpdate:modelValue", "onChange"]), [
-                            [_vModelSelect, _ctx.form.map[key]]
+                            [_vModelSelect, _ctx.form.delimiter]
                           ])
-                        ]))
-                      }), 256 /* UNKEYED_FRAGMENT */))
-                    : _createCommentVNode("v-if", true)
-                ]),
-                (_ctx.form.map.currency==null||_ctx.form.map.status==null)
-                  ? (_openBlock(), _createElementBlock("label", { key: 0 }, [
-                      _withDirectives(_createElementVNode("input", {
-                        type: "checkbox",
-                        "onUpdate:modelValue": $event => ((_ctx.form.booked_eur) = $event),
-                        onChange: $event => (_ctx.remap())
-                      }, null, 40 /* PROPS, NEED_HYDRATION */, ["onUpdate:modelValue", "onChange"]), [
-                        [_vModelCheckbox, _ctx.form.booked_eur]
+                        ]),
+                        (_ctx.preview)
+                          ? (_openBlock(true), _createElementBlock(_Fragment, { key: 0 }, _renderList(_ctx.columns, (label, key) => {
+                              return (_openBlock(), _createElementBlock("label", null, [
+                                _createTextVNode(_toDisplayString(label), 1 /* TEXT */),
+                                _withDirectives(_createElementVNode("select", {
+                                  "onUpdate:modelValue": $event => ((_ctx.form.map[key]) = $event),
+                                  onChange: $event => (_ctx.remap())
+                                }, [
+                                  _createElementVNode("option", { value: null }, "Nicht zugeordnet"),
+                                  (_openBlock(true), _createElementBlock(_Fragment, null, _renderList(_ctx.preview.profile.headers, (h, i) => {
+                                    return (_openBlock(), _createElementBlock("option", { value: i }, _toDisplayString(i+1) + " · " + _toDisplayString(h), 9 /* TEXT, PROPS */, ["value"]))
+                                  }), 256 /* UNKEYED_FRAGMENT */))
+                                ], 40 /* PROPS, NEED_HYDRATION */, ["onUpdate:modelValue", "onChange"]), [
+                                  [_vModelSelect, _ctx.form.map[key]]
+                                ])
+                              ]))
+                            }), 256 /* UNKEYED_FRAGMENT */))
+                          : _createCommentVNode("v-if", true)
                       ]),
-                      _createTextVNode(" Für fehlende Angaben bestätige ich gebuchte Umsätze in EUR.")
-                    ]))
+                      (_ctx.form.map.currency==null||_ctx.form.map.status==null)
+                        ? (_openBlock(), _createElementBlock("label", { key: 0 }, [
+                            _withDirectives(_createElementVNode("input", {
+                              type: "checkbox",
+                              "onUpdate:modelValue": $event => ((_ctx.form.booked_eur) = $event),
+                              onChange: $event => (_ctx.remap())
+                            }, null, 40 /* PROPS, NEED_HYDRATION */, ["onUpdate:modelValue", "onChange"]), [
+                              [_vModelCheckbox, _ctx.form.booked_eur]
+                            ]),
+                            _createTextVNode(" Für fehlende Angaben bestätige ich gebuchte Umsätze in EUR.")
+                          ]))
+                        : _createCommentVNode("v-if", true)
+                    ], 64 /* STABLE_FRAGMENT */))
+                  : _createCommentVNode("v-if", true),
+                (_ctx.preview?.profile.ending)
+                  ? (_openBlock(), _createElementBlock("p", { key: 1 }, "CAMT.053 · IBAN endet auf " + _toDisplayString(_ctx.preview.profile.ending) + " · Bitte mit dem ausgewählten Konto vergleichen.", 1 /* TEXT */))
                   : _createCommentVNode("v-if", true),
                 (_ctx.preview)
-                  ? (_openBlock(), _createElementBlock(_Fragment, { key: 1 }, [
+                  ? (_openBlock(), _createElementBlock(_Fragment, { key: 2 }, [
                       (_openBlock(true), _createElementBlock(_Fragment, null, _renderList(_ctx.preview.errors.slice(0,10), (msg) => {
                         return (_openBlock(), _createElementBlock("p", { class: "warn" }, _toDisplayString(msg), 1 /* TEXT */))
                       }), 256 /* UNKEYED_FRAGMENT */)),
@@ -237,7 +275,7 @@ return function render(_ctx, _cache) {
                   : _createCommentVNode("v-if", true)
               ]))
             : (_ctx.account)
-              ? (_openBlock(), _createElementBlock(_Fragment, { key: 2 }, [
+              ? (_openBlock(), _createElementBlock(_Fragment, { key: 3 }, [
                   _createElementVNode("nav", null, [
                     (_openBlock(true), _createElementBlock(_Fragment, null, _renderList(_ctx.tabs, (label, key) => {
                       return (_openBlock(), _createElementBlock("button", {
@@ -441,7 +479,7 @@ return function render(_ctx, _cache) {
                       : _createCommentVNode("v-if", true)
                   ]),
                   _createElementVNode("header", null, [
-                    _createElementVNode("small", null, _toDisplayString(_ctx.data.total) + " Umsätze · kein Live-Bankabruf", 1 /* TEXT */),
+                    _createElementVNode("small", null, _toDisplayString(_ctx.data.total) + " Umsätze · " + _toDisplayString(_ctx.data.rights.qonto?"Qonto auf Abruf":"Importdaten"), 1 /* TEXT */),
                     (_ctx.data.total>50)
                       ? (_openBlock(), _createElementBlock("div", {
                           key: 0,
@@ -488,6 +526,8 @@ window.InvoiceShelf.booting((_app, router, api) => {
     form: null,
     preview: null,
     filename: '',
+    from: '',
+    to: '',
     selected: null,
     invoice: null,
     receipt: null,
@@ -682,6 +722,15 @@ window.InvoiceShelf.booting((_app, router, api) => {
             await this.list(call)
           })
         },
+        qonto() {
+          this.run(async (call) => {
+            this.selected = this.preview = null
+            this.filename =
+              'Qonto · ' + this.date(this.from) + ' – ' + this.date(this.to)
+            this.form = { qonto: { from: this.from, to: this.to } }
+            await this.check(call)
+          })
+        },
         file(e) {
           const file = e.target.files[0]
           e.target.value = ''
@@ -695,7 +744,9 @@ window.InvoiceShelf.booting((_app, router, api) => {
             for (let i = 0; i < bytes.length; i += 16384)
               str += String.fromCharCode(...bytes.subarray(i, i + 16384))
             this.filename = file.name
-            this.form = { csv: btoa(str), map: {}, booked_eur: false }
+            this.form = /[.]xml$/i.test(file.name)
+              ? { camt: btoa(str) }
+              : { csv: btoa(str), map: {}, booked_eur: false }
             await this.check(call)
           })
         },
@@ -703,12 +754,23 @@ window.InvoiceShelf.booting((_app, router, api) => {
           this.preview = null
           this.previewPage = 0
           const p = await call('/' + this.account + '/preview', this.form)
+          if (
+            this.form.qonto &&
+            !p.rows.length &&
+            !p.replay &&
+            !p.errors.length
+          ) {
+            this.notice = 'Keine abgeschlossenen Qonto-Umsätze im Zeitraum.'
+            this.form = null
+            return
+          }
           if (p.replay) {
             this.notice = 'Schon importiert · Lauf #' + p.replay
             this.form = null
             return
           }
           this.preview = p
+          if (!this.form.csv) return
           this.form.delimiter = p.profile.delimiter
           this.form.map = Object.fromEntries(
             Object.keys(columns).map((k) => [k, p.profile.map[k] ?? null]),

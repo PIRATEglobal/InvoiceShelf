@@ -3,7 +3,7 @@
 <div class="bar" v-if="data">
 <select v-if="data.accounts.length" aria-label="Bankkonto" v-model="account" @change="change()" :disabled="busy"><option v-for="a in data.accounts" :value="a.id">{{a.name}}</option></select>
 <button v-if="data.rights.import && account" @click="adding=!adding" :disabled="busy">+ Konto</button>
-<template v-if="data.rights.import && account"><input type="file" ref="picker" hidden accept=".csv,text/csv" @change="file"><button class="primary" :disabled="busy" @click="$refs.picker.click()">CSV importieren</button></template>
+<template v-if="data.rights.import && account"><input type="file" ref="picker" hidden accept=".csv,.xml,text/csv,application/xml" @change="file"><button class="primary" :disabled="busy" @click="$refs.picker.click()">CSV / CAMT importieren</button></template>
 </div></header>
 <p v-if="error" role="alert" class="warn">{{error}} <button :disabled="busy" @click="refresh">Neu laden</button></p>
 <p v-if="notice" role="status" class="good">{{notice}}</p>
@@ -12,11 +12,15 @@
 <form v-if="(!account || adding) && data.rights.import" @submit.prevent="add" class="panel">
 <h2>Bankkonto hinzufügen</h2><p>Für jedes Konto einmal anlegen. CSV und API müssen dasselbe Konto verwenden.</p>
 <div class="bar"><input aria-label="Kontoname" maxlength="64" required v-model="name" placeholder="z. B. Kontist Hauptkonto"><button class="primary" :disabled="!name.trim()">Konto anlegen</button></div></form>
+<form class="bar" v-if="data.rights.qonto && !form" @submit.prevent="qonto">
+<label>Von <input required type="date" v-model="from"></label>
+<label>Bis <input required type="date" :min="from" v-model="to"></label>
+<button>Qonto abrufen</button><small>Abgeschlossene Umsätze · maximal 31 Tage</small></form>
 <section v-if="form" class="panel">
 <header><h2>{{filename}}</h2><button @click="form=preview=null">Abbrechen</button></header>
-<div class="mapping"><label>Trennzeichen<select v-model="form.delimiter" @change="form.map={};remap()"><option value="comma">Komma</option><option value="semicolon">Semikolon</option><option value="tab">Tabulator</option></select></label>
+<template v-if="form.csv"><div class="mapping"><label>Trennzeichen<select v-model="form.delimiter" @change="form.map={};remap()"><option value="comma">Komma</option><option value="semicolon">Semikolon</option><option value="tab">Tabulator</option></select></label>
 <template v-if="preview"><label v-for="(label,key) in columns">{{label}}<select v-model="form.map[key]" @change="remap()"><option :value="null">Nicht zugeordnet</option><option v-for="(h,i) in preview.profile.headers" :value="i">{{i+1}} · {{h}}</option></select></label></template></div>
-<label v-if="form.map.currency==null||form.map.status==null"><input type="checkbox" v-model="form.booked_eur" @change="remap()"> Für fehlende Angaben bestätige ich gebuchte Umsätze in EUR.</label>
+<label v-if="form.map.currency==null||form.map.status==null"><input type="checkbox" v-model="form.booked_eur" @change="remap()"> Für fehlende Angaben bestätige ich gebuchte Umsätze in EUR.</label></template><p v-if="preview?.profile.ending">CAMT.053 · IBAN endet auf {{preview.profile.ending}} · Bitte mit dem ausgewählten Konto vergleichen.</p>
 <template v-if="preview">
 <p class="warn" v-for="msg in preview.errors.slice(0,10)">{{msg}}</p>
 <p v-if="preview.errors.length>10">Weitere Fehler: {{preview.errors.length-10}}</p>
@@ -57,7 +61,7 @@
 <div class="scroll panel"><table><thead><tr><th>Datum</th><th>Partner und Verwendungszweck</th><th>Betrag</th><th>Zuordnung</th><th></th></tr></thead><tbody>
 <tr v-for="r in data.rows" :key="r.id" :class="{active:selected?.id===r.id}"><td>{{date(r.day)}}</td><td><strong>{{r.payer||'–'}}</strong><small>{{r.reference}}</small></td><td :class="{credit:r.cents>0}">{{money(r.cents,r.currency)}}</td><td><span :class="r.state">{{stateLabels[r.state]}}</span><small v-if="['held','open'].includes(r.state)">{{r.why}}</small></td><td><button @click="select(r)">Details</button></td></tr>
 </tbody></table><p v-if="!data.rows.length">Keine Umsätze in dieser Ansicht.</p></div>
-<header><small>{{data.total}} Umsätze · kein Live-Bankabruf</small><div class="bar" v-if="data.total>50"><button :disabled="page===1" @click="change(filter,page-1)">Zurück</button>{{page}}<button :disabled="page*50>=data.total" @click="change(filter,page+1)">Weiter</button></div></header>
+<header><small>{{data.total}} Umsätze · {{data.rights.qonto?"Qonto auf Abruf":"Importdaten"}}</small><div class="bar" v-if="data.total>50"><button :disabled="page===1" @click="change(filter,page-1)">Zurück</button>{{page}}<button :disabled="page*50>=data.total" @click="change(filter,page+1)">Weiter</button></div></header>
 <details v-if="data.history.length"><summary>Letzte Importe</summary><p v-for="run in data.history">#{{run.id}} · {{run.created_at}} · {{run.source.toUpperCase()}} · {{run.added}} neu · {{run.skipped}} übersprungen</p></details>
 </template></fieldset>
 </main>

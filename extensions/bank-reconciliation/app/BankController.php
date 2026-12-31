@@ -83,6 +83,7 @@ final class BankController
             $rights[$ability] = $this->auth->allows($actor, $companyId, 'bank-reconciliation:'.$ability);
         }
 
+        $rights['qonto'] = $rights['import'] && $a && Qonto::settings($companyId, $a) !== null;
         $rights['ai'] = $rights['ai'] && $this->receipts->available();
 
         return $this->reply(compact('accounts', 'a', 'rows', 'history', 'choices', 'total', 'page', 'counts', 'rights', 'companyId'));
@@ -103,10 +104,21 @@ final class BankController
         $actor = $this->access($r, $company, 'import');
         abort_if(strlen($r->getContent()) > 3000000, 413);
 
-        return DB::transaction(function () use ($r, $company, $account, $write, $actor) {
+        $feed = null;
+        if ($r->has('qonto')) {
+            abort_unless($this->accounts($company)->where('id', $account)->exists(), 404);
+            $range = $r->validate(['qonto' => 'required|array:from,to', 'csv' => 'prohibited', 'camt' => 'prohibited', 'transactions' => 'prohibited']);
+            $feed = Qonto::fetch($company, $account, $range['qonto']);
+        }
+
+        return DB::transaction(function () use ($r, $company, $account, $write, $actor, $feed) {
             $bank = $this->accounts($company)->where('id', $account)->lockForUpdate()->first();
             abort_unless($bank, 404);
-            $p = Statement::read($r->json()->all(), $bank->profile);
+            $p = $feed ?? Statement::read($r->json()->all(), $bank->profile);
+            if (in_array($p['source'], ['camt', 'qonto'], true)) {
+                $first = DB::table('br_imports')->where('account_id', $account)->whereIn('source', ['qonto', 'camt'])->orderBy('id')->value('profile');
+                abort_if($first && (json_decode($first, true)['binding'] ?? null) !== $p['profile']['binding'], 409, 'Der Kontoauszug gehört zu einem anderen Bankkonto.');
+            }
             $replay = DB::table('br_imports')->where(['account_id' => $account, 'digest' => $p['digest']])->first();
             if ($replay) {
                 return $this->reply(['replay' => $replay->id, 'added' => 0, 'errors' => [], 'rows' => [], 'profile' => $p['profile']]);

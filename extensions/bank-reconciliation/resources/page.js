@@ -13,6 +13,8 @@ window.InvoiceShelf.booting((_app, router, api) => {
     form: null,
     preview: null,
     filename: '',
+    from: '',
+    to: '',
     selected: null,
     invoice: null,
     receipt: null,
@@ -207,6 +209,15 @@ window.InvoiceShelf.booting((_app, router, api) => {
             await this.list(call)
           })
         },
+        qonto() {
+          this.run(async (call) => {
+            this.selected = this.preview = null
+            this.filename =
+              'Qonto · ' + this.date(this.from) + ' – ' + this.date(this.to)
+            this.form = { qonto: { from: this.from, to: this.to } }
+            await this.check(call)
+          })
+        },
         file(e) {
           const file = e.target.files[0]
           e.target.value = ''
@@ -220,7 +231,9 @@ window.InvoiceShelf.booting((_app, router, api) => {
             for (let i = 0; i < bytes.length; i += 16384)
               str += String.fromCharCode(...bytes.subarray(i, i + 16384))
             this.filename = file.name
-            this.form = { csv: btoa(str), map: {}, booked_eur: false }
+            this.form = /[.]xml$/i.test(file.name)
+              ? { camt: btoa(str) }
+              : { csv: btoa(str), map: {}, booked_eur: false }
             await this.check(call)
           })
         },
@@ -228,12 +241,23 @@ window.InvoiceShelf.booting((_app, router, api) => {
           this.preview = null
           this.previewPage = 0
           const p = await call('/' + this.account + '/preview', this.form)
+          if (
+            this.form.qonto &&
+            !p.rows.length &&
+            !p.replay &&
+            !p.errors.length
+          ) {
+            this.notice = 'Keine abgeschlossenen Qonto-Umsätze im Zeitraum.'
+            this.form = null
+            return
+          }
           if (p.replay) {
             this.notice = 'Schon importiert · Lauf #' + p.replay
             this.form = null
             return
           }
           this.preview = p
+          if (!this.form.csv) return
           this.form.delimiter = p.profile.delimiter
           this.form.map = Object.fromEntries(
             Object.keys(columns).map((k) => [k, p.profile.map[k] ?? null]),

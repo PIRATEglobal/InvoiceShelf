@@ -71,7 +71,7 @@ for (const engine of [chromium, webkit]) {
                   companyId: 1,
                   a: 1,
                   accounts: [{ id: 1, name: 'Beispielkonto' }],
-                  rights: { import: true, book: true, ai: true },
+                  rights: { import: true, book: true, ai: true, qonto: true },
                   choices: [],
                   counts: { open: 2 },
                   rows,
@@ -79,19 +79,30 @@ for (const engine of [chromium, webkit]) {
                   total: 5,
                 },
               }),
-              post: async (url) => {
+              post: async (url, payload) => {
                 if (url.endsWith('/ai'))
                   return { data: { suggestion: docs[0].key } }
                 if (url.endsWith('/preview'))
                   return {
                     data: {
                       profile: {
+                        ending: payload.camt ? '9876' : null,
                         delimiter: 'semicolon',
                         map: { date: 0, amount: 1 },
                       },
                       errors: [],
                       added: 1,
-                      rows: [],
+                      rows: payload.qonto
+                        ? [
+                            {
+                              line: 1,
+                              day: '2026-12-10',
+                              cents: 100,
+                              currency: 'EUR',
+                              why: 'Prüfen',
+                            },
+                          ]
+                        : [],
                     },
                   }
                 throw Error('Unexpected request')
@@ -107,6 +118,18 @@ for (const engine of [chromium, webkit]) {
         path: '../../../../outputs/Banking.png',
         fullPage: true,
       })
+    await page.locator('input[type=date]').first().fill('2026-12-01')
+    await page.locator('input[type=date]').last().fill('2026-12-15')
+    await page.getByText('Qonto abrufen').click()
+    await page.getByText('Qonto · 01.12.2026 – 15.12.2026').waitFor()
+    await page.getByText('Abbrechen').click()
+    await page.locator('input[type=file]').setInputFiles({
+      name: 'gls.xml',
+      mimeType: 'application/xml',
+      buffer: Buffer.from('<Document/>'),
+    })
+    await page.getByText(/IBAN endet auf 9876/).waitFor()
+    await page.getByText('Abbrechen').click()
     await page.setViewportSize({ width: 375, height: 812 })
     assert(
       await page.evaluate(() => document.documentElement.scrollWidth <= 375),
@@ -114,13 +137,11 @@ for (const engine of [chromium, webkit]) {
     await page.getByText('Details', { exact: true }).nth(1).click()
     await page.getByText('KI-Vorschlag anfordern').click()
     await page.getByText(/KI-Vorschlag: EXP-38/).waitFor()
-    await page
-      .locator('input[type=file]')
-      .setInputFiles({
-        name: 'demo.csv',
-        mimeType: 'text/csv',
-        buffer: Buffer.from('Datum;Betrag\n01.12.2026;12'),
-      })
+    await page.locator('input[type=file]').setInputFiles({
+      name: 'demo.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from('Datum;Betrag\n01.12.2026;12'),
+    })
     await page.getByText('Import bestätigen').waitFor()
     await page.evaluate(() => events['company:changing']())
     await page.getByText('demo.csv').waitFor({ state: 'detached' })
