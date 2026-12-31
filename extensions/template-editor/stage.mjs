@@ -7,26 +7,7 @@ const source = fileURLToPath(new URL('.', import.meta.url))
 if (!process.argv[2]) throw Error('Provide a fresh output directory')
 const target = resolve(process.argv[2])
 await mkdir(target)
-const entries = {
-  TemplateRuntime: ['dist/init.js', 'module.json', 'app', 'resources/guard', 'resources/views'],
-  TemplateEditor: [
-    'module.json',
-    'invoice-v1.schema.json',
-    'app/Providers',
-    'app/Mcp',
-    'app/CompanyProfile.php',
-    'app/DesignPackage.php',
-    'app/DraftController.php',
-    'app/ReleaseController.php',
-    'app/PreviewController.php',
-    'app/StudioCheck.php',
-    'database/migrations',
-    'resources/guard',
-    'resources/preview.blade.php',
-    'resources/english.json',
-    'dist/init.js',
-  ],
-}
+const entries = JSON.parse(await readFile(join(source, 'package-files.json')))
 const sums = []
 async function verify(folder) {
   for (const child of (await readdir(join(target, folder), { withFileTypes: true })).sort((a, b) =>

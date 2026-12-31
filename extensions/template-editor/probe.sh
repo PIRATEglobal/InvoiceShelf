@@ -11,15 +11,30 @@ GIT_INDEX_FILE="$scratch/index" git -C "$host" checkout-index -a --prefix="$scra
 if [[ $(uname) == Darwin ]]; then cp -cR "$host/vendor" "$scratch/vendor"; else cp -R "$host/vendor" "$scratch/vendor"; fi
 node stage.mjs "$scratch/staged"
 (cd "$scratch/staged" && shasum -a 256 -c SHA256SUMS >/dev/null)
-mkdir -p "$scratch/Modules"
-cp -R "$scratch/staged/Modules/." "$scratch/Modules/"
+# Only replace links in the disposable test checkout for standalone fixture runs.
+if [[ "${STUDIO_PACKAGED:-}" != 1 ]]; then
+  for module in TemplateRuntime TemplateEditor EInvoicing; do
+    if [[ -L "$scratch/Modules/$module" ]]; then unlink "$scratch/Modules/$module"; fi
+  done
+  mkdir -p "$scratch/Modules"
+  cp -R "$scratch/staged/Modules/." "$scratch/Modules/"
+fi
 cp tests/cold.php tests/cold.sh "$scratch/"
 node tests/packages.mjs "$scratch/tests/Feature/draft.json"
 (
   cd "$scratch"
   touch probe-temporary-checkout
   export APP_ENV=testing DB_CONNECTION=sqlite DB_DATABASE=:memory: MAIL_MAILER=array QUEUE_CONNECTION=sync
-  diff -r staged/Modules Modules
+  if [[ "${STUDIO_PACKAGED:-}" == 1 ]]; then
+    test -z "${STUDIO_EINVOICE:-}"
+    export COMPOSER_DISABLE_NETWORK=1
+    php "${STUDIO_COMPOSER:?provide composer.phar}" dump-autoload --no-interaction
+    python3 extensions/test-bundled.py
+    cp "$host/extensions/template-editor/tests/einvoice.php" .
+  fi
+  for module in TemplateRuntime TemplateEditor; do
+    diff -r -x .generated "staged/Modules/$module" "Modules/$module"
+  done
   if [[ -n "${STUDIO_EINVOICE:-}" ]]; then
     test -f "$STUDIO_EINVOICE/bundle/bundle.json"
     mkdir Modules/EInvoicing

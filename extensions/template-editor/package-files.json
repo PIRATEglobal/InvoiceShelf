@@ -1,0 +1,28 @@
+{
+  "TemplateRuntime": [
+    "dist/init.js",
+    "module.json",
+    "app",
+    "resources/guard",
+    "resources/views",
+    "composer.json"
+  ],
+  "TemplateEditor": [
+    "module.json",
+    "invoice-v1.schema.json",
+    "app/Providers",
+    "app/Mcp",
+    "app/CompanyProfile.php",
+    "app/DesignPackage.php",
+    "app/DraftController.php",
+    "app/ReleaseController.php",
+    "app/PreviewController.php",
+    "app/StudioCheck.php",
+    "database/migrations",
+    "resources/guard",
+    "resources/preview.blade.php",
+    "resources/english.json",
+    "dist/init.js",
+    "composer.json"
+  ]
+}

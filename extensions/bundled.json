@@ -1,3 +1,6 @@
 {
-    "BankReconciliation": "bank-reconciliation"
+    "BankReconciliation": "bank-reconciliation",
+    "TemplateRuntime": "studio-runtime",
+    "TemplateEditor": "studio-editor",
+    "EInvoicing": "e-invoicing"
 }

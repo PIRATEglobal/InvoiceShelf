@@ -1,0 +1,13 @@
+{
+    "name": "invoiceshelf/module-template-editor",
+    "license": "AGPL-3.0-only",
+    "require": {
+        "php": "^8.4.1",
+        "invoiceshelf/modules": "^3.7"
+    },
+    "autoload": {
+        "psr-4": {
+            "Modules\\TemplateEditor\\": "app/"
+        }
+    }
+}

@@ -74,6 +74,7 @@
         "ai-docs": "@php bin/ai-docs.php",
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
+            "@php extensions/build-packages.php",
             "@php artisan package:discover --ansi",
             "@php bin/ai-docs.php"
         ],

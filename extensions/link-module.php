@@ -1,5 +1,7 @@
 <?php
 
+use InvoiceShelf\Modules\Manifest\PackageValidator;
+
 // Explicit provisioning only. Never boot Laravel or change activation state.
 if (PHP_SAPI !== 'cli') {
     exit(1);
@@ -21,6 +23,10 @@ $source = __DIR__.'/'.$folder;
 $manifest = json_decode(file_get_contents($source.'/module.json'), true, 512, JSON_THROW_ON_ERROR);
 if (($manifest['name'] ?? null) !== $name || ! is_dir($source.'/app') || ! is_file($source.'/composer.json')) {
     throw new RuntimeException('Incomplete module or mismatched name.');
+}
+if (($manifest['dependency_policy'] ?? '') === 'bundled') {
+    require dirname(__DIR__).'/vendor/autoload.php';
+    PackageValidator::validate($source);
 }
 foreach ($manifest['assets'] ?? [] as $asset) {
     $path = realpath($source.'/'.$asset);
