@@ -50,3 +50,13 @@ STUDIO_COLD_ONLY=1 STUDIO_PACKAGED=1 STUDIO_COMPOSER=/absolute/path/composer.pha
 ```
 
 Der Test erstellt eine isolierte SQLite-Datenbank, prüft die inaktive Ausgangslage und installiert alle vier Module. Er vergleicht beide Studio-Pakete mit der unabhängigen Node-Ausgabe und prüft nach einer zweiten Installation die Revisionen. Nach dem Wechsel auf Produktionsabhängigkeiten prüft er XML, Routencache und alle sieben Banking-Routen. Die Einbettung in ein PDF erfordert zusätzlich einen geeigneten PDF-Treiber.
+
+## Verdeckte Module bei der Abnahme
+
+`php extensions/audit-modules.php` liest den Katalog und die Pfade ohne Laravel-Boot. Es verändert keine Dateien. Nur bei korrekten Links und vollständigen Basisdateien endet es erfolgreich. Der Test ersetzt weder die Prüfung der Aktivierung pro Unternehmen noch die Herstellerfreigabe.
+
+- `fork-link` bestätigt den erwarteten relativen Link. `expected` und `visible` stammen aus den Manifesten auf dem Datenträger. Die Datenbank kann noch einen älteren Installationsstand melden.
+- `shadowed-directory` kennzeichnet eine separate Kopie. Auch bei gleicher Versionsnummer kommen Codeupdates dort nicht automatisch an. `fork_bundle_sha256` beschreibt ausschließlich das mitgelieferte Paket. Bei verdecktem Pfad ist es kein Beleg für den aktiven Code.
+- Bei `missing`, `unexpected-link`, `blocked`, `stale-build`, `incomplete-build` oder `bundle-mismatch` die Ursache vor einer Freigabe klären. `optional_ai_manifest` sagt nur aus, ob ein Manifest sichtbar ist.
+
+Der Betreiber muss vor einer Umstellung bestehende Dateien auf lokale Anpassungen vergleichen, den bisherigen Zustand außerhalb des Modul-Suchpfads sicherbar und wiederherstellbar halten und alle Instanzen berücksichtigen. Keine parallelen Kopien desselben Moduls im Suchpfad. Nur freigegebene Pfade einzeln umstellen, dann mit link-module.php und audit-modules.php prüfen. Keine Neuinstallation oder Deinstallation bei einer bisher aktiven Kopie. Bei Abweichungen zur geprüften Version zurückkehren. Die aktuelle E-Rechnungsfreigabe gilt ausschließlich für das bereits getestete Paket. Vor einem Wechsel die Herkunftsprüfung EI-05 und die vollständige Validierung mit dem neuen Paket isoliert wiederholen.
