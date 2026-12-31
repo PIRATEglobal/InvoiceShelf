@@ -15,7 +15,7 @@ Ein vorhandenes Volume auf Modules kann den Link im Image verdecken. Der Befehl 
 Nur bei Erstinstallation nach Prüfung der Datenbanksicherung und der Kompatibilität ausführen.
 
 ```sh
-php artisan install:module BankReconciliation 0.1.0
+php artisan install:module BankReconciliation 0.1.1
 ```
 
 Anschließend Routencache bei Bedarf erneuern und Rechte je Firma vergeben. Ein deaktiviertes Modul bleibt bei Codeupdates deaktiviert. Bei Updates keine Neuinstallation durchführen. Version, Kompatibilität, Migrationsbedarf und Aktivierungsstatus gesondert prüfen. Den Code ausschließlich im Fork aktualisieren. Vor dem Entfernen eines Katalogeintrags die Deaktivierung und den Abbau persistenter Links planen.
@@ -35,7 +35,7 @@ Bei bestehenden Volumes zuerst die vorhandenen Namen und die Datenbankregistrier
 
 | Name | Version | Abnahme |
 |---|---|---|
-| TemplateRuntime | 0.0.3 | Zuerst einrichten. Rendert veröffentlichte Vorlagen und stellt die Mail-Anpassungen bereit. |
+| TemplateRuntime | 0.0.4 | Zuerst einrichten. Rendert veröffentlichte Vorlagen und stellt die Mail-Anpassungen bereit. |
 | TemplateEditor | 0.0.3 | Danach einrichten. Mit php artisan studio:check und einer PDF-Vorschau prüfen. |
 | EInvoicing | 0.1.1 | Eigener Build mit aktualisierten Abhängigkeiten. Keine offizielle Signatur. Vor Aktivierung oder einem Wechsel von einer vorhandenen Installation EI-05 und die Hybrid-PDF-Prüfung abschließen. |
 

@@ -19,8 +19,8 @@ Bei REVIEW oder Abbruch zuerst zwischen Änderungen, Sicherheitsmeldungen und fe
 
 Nach einem freigegebenen Update den tatsächlich laufenden Commit und die vier Modulversionen protokollieren. Pro Modul die Zuordnung mit php extensions/link-module.php NAME --check, Aktivierung, Berechtigungen und Fehlermeldungen prüfen. Bestehende fremde Verzeichnisse unverändert lassen. Keine echten Geschäftsvorgänge auslösen.
 
-- Banking 0.1.0, sieben Routen, synthetische CSV-Vorschau ohne Import und ohne Bankabruf.
-- TemplateRuntime 0.0.3, Originaldatei einer Testrechnung unverändert, Logo, Firmierung und Seitenumbrüche im PDF prüfen.
+- Banking 0.1.1, sieben Routen, synthetische CSV-Vorschau ohne Import und ohne Bankabruf.
+- TemplateRuntime 0.0.4, Originaldatei einer Testrechnung unverändert, Logo, Firmierung und Seitenumbrüche im PDF prüfen.
 - TemplateEditor 0.0.3, php artisan studio:check und Vorschau eines bestehenden Testentwurfs ohne Speichern oder Veröffentlichung.
 - EInvoicing 0.1.1, Herkunft des Builds dokumentieren. Mit isolierten Testdaten und dem tatsächlichen PDF-Treiber XML-Einbettung, BT-44, Beträge, Umsatzsteuer und Reverse Charge abgleichen. Mustang und veraPDF müssen bestehen. Bei fehlender Eignung keine Aktivierung und keine stillschweigende einfache PDF. Keine Freigabe für XRechnung oder Peppol ableiten.
 

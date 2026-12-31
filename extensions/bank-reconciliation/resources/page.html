@@ -125,5 +125,14 @@
 <p v-if="queue"><strong>Offene Ausgänge</strong> · Überspringen lässt den Umsatz offen.</p>
 <details v-if="data.history.length"><summary>Importverlauf</summary><p v-for="run in data.history">#{{run.id}} · {{run.created_at}} · {{run.source.toUpperCase()}} · {{run.added}} neu · {{run.skipped}} übersprungen</p></details>
 <label class="ai-setting" v-if="data.rights.ai && data.rights.book"><input type="checkbox" v-model="autoAi" @change="toggleAi"> KI-Vorschläge automatisch vorbereiten <small>Nur Vergleichswerte, keine Dateien. Es können Anbieterkosten entstehen.</small></label>
+<details v-if="data.aiStatus && !data.rights.ai && data.rights.book">
+<summary>Belegabgleich ohne KI</summary>
+<p v-if="data.aiStatus==='missing'">Für KI-Vorschläge fehlt das optionale Modul AiAssistant.</p>
+<p v-else-if="data.aiStatus==='disabled'">Das Modul AiAssistant ist deaktiviert.</p>
+<p v-else-if="data.aiStatus==='restricted'">Für KI-Vorschläge fehlt die Berechtigung „use ai“.</p>
+<p v-else-if="data.aiStatus==='unconfigured'">Für dieses Unternehmen fehlen die Textgenerierung oder die Modellauswahl im AiAssistant.</p>
+<p v-else>Der KI-Assistent ist derzeit nicht verfügbar.</p>
+<p>Der automatische Abgleich nach Regeln und die manuelle Belegprüfung bleiben verfügbar.</p>
+</details>
 </template></fieldset>
 </main>

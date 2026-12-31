@@ -10,8 +10,8 @@
     "artifact": "a02138eeb4d5672967756945f6aa72fbcadf42de4cdf5f031f51d58788e8a24f"
   },
   "modules": {
-    "BankReconciliation": ["bank-reconciliation", "0.1.0", "fork"],
-    "TemplateRuntime": ["template-editor/runtime", "0.0.3", "fork"],
+    "BankReconciliation": ["bank-reconciliation", "0.1.1", "fork"],
+    "TemplateRuntime": ["template-editor/runtime", "0.0.4", "fork"],
     "TemplateEditor": ["template-editor", "0.0.3", "fork"],
     "EInvoicing": ["e-invoicing", "0.1.1", "unsigned-rebuild"]
   }

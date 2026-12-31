@@ -9,17 +9,28 @@ use Nwidart\Modules\Facades\Module;
 
 class ReceiptAdvisor
 {
-    public function available(int $company): bool
+    public function status(int $company): string
     {
         try {
-            if (! Module::find('AiAssistant')?->isEnabled() || ! class_exists(AiTextGenerationService::class) || ! Gate::allows('use ai')) {
-                return false;
+            $assistant = Module::find('AiAssistant');
+            if (! $assistant) {
+                return 'missing';
+            }
+            if (! $assistant->isEnabled()) {
+                return 'disabled';
+            }
+            if (! Gate::allows('use ai')) {
+                return 'restricted';
+            }
+            if (! class_exists(AiTextGenerationService::class) || ! class_exists(AiConfigurationService::class)) {
+                return 'unavailable';
             }
             $config = app(AiConfigurationService::class)->resolveForCompany($company);
 
-            return ! empty($config['text_generation_enabled']) && ! empty($config['ai_text_generation_model']);
+            return ! empty($config['text_generation_enabled']) && ! empty($config['ai_text_generation_model'])
+                ? 'ready' : 'unconfigured';
         } catch (\Throwable) {
-            return false;
+            return 'unavailable';
         }
     }
 

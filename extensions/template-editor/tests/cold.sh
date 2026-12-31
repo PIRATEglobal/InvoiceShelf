@@ -13,7 +13,7 @@ php artisan migrate --quiet --no-interaction
 php cold.php prepare
 if [[ "${STUDIO_PACKAGED:-}" == 1 ]]; then
   php -r '$db = new PDO("sqlite:".getenv("DB_DATABASE")); if ($db->query("SELECT COUNT(*) FROM modules WHERE enabled = 1")->fetchColumn()) exit(1);'
-  php artisan install:module BankReconciliation 0.1.0 --no-interaction
+  php artisan install:module BankReconciliation 0.1.1 --no-interaction
 fi
 if [[ -n "${STUDIO_PREVIOUS:-}" ]]; then
   (cd "$STUDIO_PREVIOUS" && shasum -a 256 -c SHA256SUMS >/dev/null)
