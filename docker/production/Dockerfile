@@ -12,6 +12,8 @@ FROM --platform=$BUILDPLATFORM node:24 AS static_builder
 # https://serversideup.net/open-source/docker-php/docs/guide/major-version-migrations
 FROM serversideup/php:8.5-fpm-nginx-alpine-v5.2.9 AS base
     USER root
+    # Require the Alpine BusyBox security fixes even when the pinned base predates them.
+    RUN apk add --no-cache --upgrade 'busybox>=1.37.0-r35' 'busybox-binsh>=1.37.0-r35' 'ssl_client>=1.37.0-r35'
     RUN apk add --no-cache bash nano mariadb-client postgresql-client sqlite
     # One invocation, not twelve: the tool sets up and tears down its build
     # environment per call, and several of these compile from source.
