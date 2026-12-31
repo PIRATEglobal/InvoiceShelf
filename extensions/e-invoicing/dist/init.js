@@ -74,7 +74,7 @@ var w = { en: { e_invoicing: {
 		payment_terms: "A due date on the invoice, or payment terms in the e-invoicing settings",
 		valid_xml: "Valid e-invoice XML could not be produced from this invoice"
 	}
-} } }, 
+} } },
 // resources/js/extensions/DownloadXmlButton.vue
 T = /*@__PURE__*/ c({
 	__name: "DownloadXmlButton",
@@ -125,9 +125,9 @@ T = /*@__PURE__*/ c({
 			}, 8, ["loading", "disabled"]);
 		};
 	}
-}), 
+}),
 // resources/js/components/RequirementList.vue?vue&type=script&setup=true&lang.ts
-E = { class: "mt-2 list-disc space-y-1 ps-5 text-sm" }, 
+E = { class: "mt-2 list-disc space-y-1 ps-5 text-sm" },
 // resources/js/components/RequirementList.vue
 D = /*@__PURE__*/ c({
 	__name: "RequirementList",
@@ -135,7 +135,7 @@ D = /*@__PURE__*/ c({
 	setup(t) {
 		return (n, r) => (f(), i("ul", E, [(f(!0), i(e, null, h(t.missing, (e) => (f(), i("li", { key: e }, _(n.$t(`e_invoicing.requirements.${e}`)), 1))), 128))]));
 	}
-}), 
+}),
 // resources/js/extensions/InvoicePanel.vue?vue&type=script&setup=true&lang.ts
 O = { class: "flex items-start gap-3" }, k = { class: "min-w-0 text-sm text-body" }, A = { class: "font-medium text-heading" }, j = {
 	key: 0,
@@ -146,7 +146,7 @@ O = { class: "flex items-start gap-3" }, k = { class: "min-w-0 text-sm text-body
 }, N = { class: "mt-1" }, P = {
 	key: 0,
 	class: "mt-2"
-}, 
+},
 // resources/js/extensions/InvoicePanel.vue
 F = /*@__PURE__*/ c({
 	__name: "InvoicePanel",
@@ -187,7 +187,7 @@ F = /*@__PURE__*/ c({
 			})) : r("", !0);
 		};
 	}
-}), 
+}),
 // resources/js/pages/SettingsPage.vue?vue&type=script&setup=true&lang.ts
 I = {
 	key: 0,
@@ -196,7 +196,7 @@ I = {
 	key: 0,
 	class: "rounded-lg bg-alert-warning-bg p-4 text-sm text-alert-warning-text",
 	role: "status"
-}, R = { class: "grid gap-6 md:grid-cols-2" }, 
+}, R = { class: "grid gap-6 md:grid-cols-2" },
 // resources/js/pages/SettingsPage.vue
 z = /*@__PURE__*/ c({
 	__name: "SettingsPage",
@@ -349,7 +349,7 @@ z = /*@__PURE__*/ c({
 			}, 8, ["title", "description"]);
 		};
 	}
-}), 
+}),
 // resources/js/init.ts
 B = "e-invoicing";
 window.InvoiceShelf.booting((e, t, n) => {

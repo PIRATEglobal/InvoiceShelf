@@ -46,9 +46,9 @@ if [[ -f einvoice.php ]]; then
   fi
   if [[ -n "${STUDIO_COMPOSER:-}" ]]; then
     test "$STUDIO_COLD_ONLY" = 1
-    scripts=(--no-scripts)
-    if [[ "${STUDIO_PACKAGED:-}" == 1 ]]; then scripts=(); fi
-    COMPOSER_DISABLE_NETWORK=1 php "$STUDIO_COMPOSER" install --no-dev --no-plugins "${scripts[@]}" --no-progress --no-interaction
+    scripts=(--no-plugins --no-scripts)
+    if [[ "${STUDIO_PACKAGED:-}" == 1 ]]; then scripts=(--no-plugins); fi
+    COMPOSER_DISABLE_NETWORK=1 php "$STUDIO_COMPOSER" install --no-dev "${scripts[@]}" --no-progress --no-interaction
     # Invalidate development-only provider manifests in the disposable checkout.
     php -r 'foreach (["bootstrap/cache/packages.php", "bootstrap/cache/services.php"] as $path) if (is_file($path)) unlink($path);'
     php artisan package:discover
