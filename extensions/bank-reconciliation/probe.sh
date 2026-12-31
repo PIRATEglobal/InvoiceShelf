@@ -24,7 +24,7 @@ php -r 'require "vendor/autoload.php"; $app=require "bootstrap/app.php"; $app->m
 php artisan install:module BankReconciliation 0.1.0
 php artisan route:cache
 php artisan route:list --path=bank-reconciliation
-test "$(php artisan route:list --path=bank-reconciliation --json | php -r 'echo count(json_decode(stream_get_contents(STDIN),true));')" = 6
+test "$(php artisan route:list --path=bank-reconciliation --json | php -r 'echo count(json_decode(stream_get_contents(STDIN),true));')" = 7
 touch probe-temporary-checkout
 php "$host/extensions/bank-reconciliation/tests/roles.php"
 if [[ -z "${BR_HOST_BUILD:-}" ]]; then

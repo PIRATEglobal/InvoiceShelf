@@ -17,6 +17,16 @@ window.InvoiceShelf.booting((_app, router, api) => {
     from: '',
     to: '',
     selected: null,
+    asset: null,
+    assetType: '',
+    previewError: '',
+    reading: false,
+    zoom: false,
+    aiBusy: false,
+    aiError: '',
+    autoAi: true,
+    ranking: {},
+    touched: false,
     invoice: null,
     invoiceQuery: '',
     receipt: null,
@@ -59,7 +69,6 @@ window.InvoiceShelf.booting((_app, router, api) => {
           in: 'Eingänge',
           out: 'Ausgänge',
 
-          linked: 'Mit Beleg',
           booked: 'Zahlung erfasst',
           held: 'Gesperrt',
           ignored: 'Ausgeschlossen',
@@ -96,6 +105,35 @@ window.InvoiceShelf.booting((_app, router, api) => {
           }
           return matches
         },
+        position() {
+          return this.data.rows.findIndex((r) => r.id === this.selected.id)
+        },
+        queue() {
+          return this.filter === 'receipts'
+        },
+        reviewDocs() {
+          return this.selected.docs.filter(
+            (d) => !d.assigned || d.key === this.selected.document,
+          )
+        },
+        supplierMatches() {
+          const normalize = (s) =>
+            String(s || '')
+              .trim()
+              .toLocaleLowerCase('de')
+              .replace(/\s+/g, ' ')
+          return (
+            this.doc?.kind === 'bill' &&
+            !!this.doc.label &&
+            normalize(this.doc.label) === normalize(this.selected.payer)
+          )
+        },
+        dayDifference() {
+          return Math.round(
+            (Date.parse(this.selected.day) - Date.parse(this.doc.date)) /
+              86400000,
+          )
+        },
         choice() {
           return this.data?.choices.find((c) => c.id === this.invoice)
         },
@@ -120,6 +158,8 @@ window.InvoiceShelf.booting((_app, router, api) => {
         style.textContent = css
         document.head.append(style)
         const reset = () => {
+          this.releaseFile()
+          this.$refs.drawer?.close()
           this.epoch++
           Object.assign(this, blank())
         }
@@ -127,6 +167,7 @@ window.InvoiceShelf.booting((_app, router, api) => {
           reset()
           if (id) {
             this.company = String(id)
+            this.autoAi = localStorage.getItem('br.ai.' + id) !== 'off'
             this.refresh()
           }
         }
@@ -170,6 +211,9 @@ window.InvoiceShelf.booting((_app, router, api) => {
         },
         closeDetails() {
           if (this.busy) return
+          if (!this.selected) return
+          this.releaseFile()
+          this.$refs.drawer?.close()
           const id = this.selected.id
           this.selected = null
           this.$nextTick(() =>
@@ -225,12 +269,14 @@ window.InvoiceShelf.booting((_app, router, api) => {
           })
           if (String(data.companyId) !== this.company)
             throw Error('Falscher Firmenkontext')
+          this.releaseFile()
           this.data = data
           this.page = data.page || this.page
           this.account = data.a
           this.selected = null
           this.preview = null
           this.form = null
+          this.prepareNext()
         },
         refresh() {
           return this.run((call) => this.list(call))
@@ -321,34 +367,225 @@ window.InvoiceShelf.booting((_app, router, api) => {
             this.data = this.form = this.preview = null
             this.notice = r.replay
               ? 'Schon vorhanden.'
-              : r.added + ' Umsätze übernommen. Keine Zahlungen gebucht.'
+              : r.added +
+                ' Umsätze übernommen · ' +
+                r.rows.filter((row) => row.document).length +
+                ' Belege verknüpft. Keine Zahlungen gebucht.'
             this.filter = 'all'
             this.page = 1
             await this.list(call)
           })
         },
-        select(row) {
+        startReview(mode = 'receipts') {
+          this.showDates = false
+          this.run(async (call) => {
+            this.filter = mode
+            this.page = 1
+            await this.list(call)
+            if (this.data.rows.length) this.select(this.data.rows[0])
+          })
+        },
+        step(direction) {
+          if (this.busy) return
+          const next = this.data.rows[this.position + direction]
+          if (next) {
+            this.select(next)
+            return
+          }
+          const old = this.page
+          this.run(async (call) => {
+            this.page += direction
+            try {
+              await this.list(call)
+            } catch (e) {
+              this.page = old
+              throw e
+            }
+            const row = this.data.rows.at(direction > 0 ? 0 : -1)
+            if (row) this.select(row)
+          })
+        },
+        select(row, feedback = '') {
+          this.releaseFile()
+          this.touched = false
+          this.aiBusy = false
+          this.aiError = ''
           this.selected = row
           this.reason = ''
-          this.error = this.notice = ''
+          this.error = ''
+          this.notice = feedback
           this.distinct = false
           this.ai = null
           this.aiDone = false
           this.invoiceQuery = ''
           this.invoice = row.suggestion ?? null
-          this.receipt = row.document || null
-          this.$nextTick(() => this.$refs.detailTitle?.focus())
+          const only =
+            row.state === 'open' &&
+            this.reviewDocs.length === 1 &&
+            !this.reviewDocs[0].truncated
+          this.receipt =
+            row.document ||
+            (only && this.canDecide ? this.reviewDocs[0].key : null)
+          this.$nextTick(() => {
+            const drawer = this.$refs.drawer
+            if (!drawer) return
+            if (!drawer.open) drawer.showModal()
+            this.$refs.detailTitle?.focus()
+            this.$refs.detailBody.scrollTop = 0
+            this.$refs.fields.scrollTop = 0
+          })
+          if (this.doc) this.loadFile()
+          this.prepareNext()
         },
         endpoint() {
           return '/' + this.account + '/entries/' + this.selected.id
         },
-        match() {
-          this.run(async (call) => {
-            const r = await call(this.endpoint() + '/ai', {})
-            this.ai = r.suggestion
+        toggleAi() {
+          localStorage.setItem(
+            'br.ai.' + this.company,
+            this.autoAi ? 'on' : 'off',
+          )
+          if (this.autoAi) this.prepareNext()
+        },
+        eligible(row) {
+          return (
+            row &&
+            this.data?.rights.ai &&
+            this.data.rights.book &&
+            row.state === 'open' &&
+            row.cents < 0 &&
+            row.docs.length > 1 &&
+            row.docs.length <= 20 &&
+            !row.docs.some((d) => d.truncated)
+          )
+        },
+        prepareNext() {
+          if (!this.autoAi || !this.data) return
+          const row =
+            this.selected || this.data.rows.find((r) => this.eligible(r))
+          if (this.eligible(row)) this.match(row)
+          if (this.selected && this.queue) {
+            const next = this.data.rows[this.position + 1]
+            if (this.eligible(next)) this.match(next)
+          }
+        },
+        async match(row) {
+          const epoch = this.epoch,
+            company = this.company,
+            account = this.account
+          const key =
+            account + ':' + row.id + ':' + row.docs.map((d) => d.key).join(',')
+          if (this.selected?.id === row.id) this.aiBusy = true
+          const current = () =>
+            epoch === this.epoch &&
+            account === this.account &&
+            localStorage.getItem('selectedCompany') === company &&
+            this.selected?.id === row.id
+          try {
+            if (!this.ranking[key]) {
+              if (Object.keys(this.ranking).length >= 100)
+                delete this.ranking[Object.keys(this.ranking)[0]]
+              this.ranking[key] = api.client
+                .post(
+                  '/api/v1/bank-reconciliation/' +
+                    company +
+                    '/' +
+                    account +
+                    '/entries/' +
+                    row.id +
+                    '/ai',
+                  {},
+                )
+                .then((r) => r.data.suggestion)
+            }
+            const result = await this.ranking[key]
+            if (!current() || !this.autoAi) return
             this.aiDone = true
-            if (this.ai) this.receipt = this.ai
-          })
+            this.ai = this.reviewDocs.some((d) => d.key === result)
+              ? result
+              : null
+            if (this.ai && !this.touched && this.receipt !== this.ai)
+              this.pick(this.ai, false)
+          } catch {
+            if (epoch === this.epoch) delete this.ranking[key]
+            if (current())
+              this.aiError =
+                'KI nicht verfügbar. Sie können den Beleg selbst auswählen.'
+          } finally {
+            if (current()) this.aiBusy = false
+          }
+        },
+        pick(key, manual = true) {
+          this.touched = manual
+          if (this.receipt === key) return
+          this.receipt = key
+          this.loadFile()
+        },
+        releaseFile() {
+          this.reader?.abort()
+          this.reader = null
+          if (this.asset) URL.revokeObjectURL(this.asset)
+          this.asset = null
+          this.assetType = ''
+          this.previewError = ''
+          this.reading = false
+          this.zoom = false
+        },
+        fileUrl(file) {
+          return (
+            '/api/v1/bank-reconciliation/' +
+            this.company +
+            this.endpoint() +
+            '/receipts/' +
+            encodeURIComponent(file.key)
+          )
+        },
+        async loadFile() {
+          this.releaseFile()
+          const file = this.doc
+          if (!file) return
+          const controller = new AbortController()
+          this.reader = controller
+          const ok = () =>
+            !controller.signal.aborted &&
+            this.company === localStorage.getItem('selectedCompany') &&
+            this.doc?.key === file.key
+          this.reading = true
+          try {
+            if (file.size > 12582912) throw Error()
+            const { data } = await api.client.get(this.fileUrl(file), {
+              responseType: 'blob',
+              signal: controller.signal,
+            })
+            if (!ok()) return
+            if (!(data instanceof Blob) || !data.size || data.size > 12582912)
+              throw Error()
+            const head = new Uint8Array(await data.slice(0, 12).arrayBuffer())
+            if (!ok()) return
+            const has = (...bytes) => bytes.every((n, i) => head[i] === n)
+            const type = has(37, 80, 68, 70, 45)
+              ? 'application/pdf'
+              : has(137, 80, 78, 71, 13, 10, 26, 10)
+                ? 'image/png'
+                : has(255, 216, 255)
+                  ? 'image/jpeg'
+                  : null
+            if (
+              !type ||
+              [file.mime, data.type].some(
+                (t) => t && t !== type && t !== 'application/octet-stream',
+              )
+            )
+              throw Error()
+            this.assetType = type
+            this.asset = URL.createObjectURL(data.slice(0, data.size, type))
+          } catch {
+            if (ok())
+              this.previewError =
+                'Keine Vorschau verfügbar. Öffnen Sie die Originaldatei über den Download.'
+          } finally {
+            if (ok()) this.reading = false
+          }
         },
         decide(action) {
           const payload = {
@@ -383,7 +620,12 @@ window.InvoiceShelf.booting((_app, router, api) => {
           if (action === 'unlink') payload.document = this.selected.document
           if (action === 'link') payload.document = this.receipt
           this.run(async (call) => {
+            const pos = this.position
+            const nextId = this.data.rows[pos + 1]?.id
+            const follow = this.queue && ['link', 'ignore'].includes(action)
             await call(this.endpoint(), payload)
+            this.releaseFile()
+            this.$refs.drawer?.close()
             this.data = this.selected = null
             this.notice = {
               book: 'Zahlung erfasst.',
@@ -392,12 +634,20 @@ window.InvoiceShelf.booting((_app, router, api) => {
               ignore: 'Umsatz ausgeschlossen.',
             }[action]
             await this.list(call)
+            if (follow) {
+              const next =
+                this.data.rows.find((r) => r.id === nextId) ||
+                this.data.rows[pos] ||
+                this.data.rows[0]
+              if (next) this.select(next, this.notice)
+              else this.notice += ' Keine offenen Ausgänge mehr.'
+            }
           })
         },
         async download() {
           this.run(async (_, ensure) => {
             const file = this.doc
-            const { data } = await api.client.get(file.url, {
+            const { data } = await api.client.get(this.fileUrl(file), {
               responseType: 'blob',
             })
             ensure()

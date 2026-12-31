@@ -27,6 +27,7 @@ final class BankProvider extends ModuleServiceProvider
                 Route::post('/accounts', [BankController::class, 'account']);
                 Route::post('/{account}/preview', [BankController::class, 'preview'])->whereNumber('account');
                 Route::post('/{account}/import', [BankController::class, 'store'])->whereNumber('account');
+                Route::get('/{account}/entries/{entry}/receipts/{document}', [BankController::class, 'receipt'])->whereNumber(['account', 'entry'])->where('document', '(expense|bill)-[0-9]+-[0-9]+');
                 Route::post('/{account}/entries/{entry}/ai', [BankController::class, 'ai'])->whereNumber(['account', 'entry'])->middleware('throttle:10,1,br-ai-');
                 Route::post('/{account}/entries/{entry}', [BankController::class, 'decide'])->whereNumber(['account', 'entry']);
             });

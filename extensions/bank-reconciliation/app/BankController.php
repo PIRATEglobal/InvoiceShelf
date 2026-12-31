@@ -70,7 +70,10 @@ final class BankController
         $query = DB::table('br_entries')->where('account_id', $a);
         $counts = (clone $query)->selectRaw('state, count(*) as n')->groupBy('state')->pluck('n', 'state');
         $filter = $r->query('filter', 'all');
-        if ($filter === 'open') {
+        $reviewCount = (clone $query)->where('cents', '<', 0)->whereIn('state', ['open', 'possible'])->count();
+        if ($filter === 'receipts') {
+            $query->where('cents', '<', 0)->whereIn('state', ['open', 'possible']);
+        } elseif ($filter === 'open') {
             $query->whereIn('state', ['open', 'possible']);
         } elseif (in_array($filter, ['booked', 'ignored', 'possible', 'held', 'linked'], true)) {
             $query->where('state', $filter);
@@ -90,7 +93,22 @@ final class BankController
             $info = $b['cents'] > 0 && ! $b['hold'] ? $index->suggest($b) : ['why' => $b['hold'] ?: 'Ausgang', 'suggestion' => null];
             $docs = in_array($row->state, ['open', 'possible', 'linked'], true) ? $this->receipts->candidates($companyId, $b) : [];
 
+            if ($row->state === 'linked') {
+                $docs = array_values(array_filter($docs, fn ($d) => $d['key'] === $row->document));
+            }
+
             return (array) $row + ['currency' => $b['currency'], 'status' => $b['status'], 'docs' => $docs] + $info + ['payer' => $b['payer'], 'reference' => $b['reference'], 'bank_id' => $b['id']];
+        });
+        $assigned = $this->assigned($rows->pluck('docs')->flatten(1)->all());
+        $rows = $rows->map(function (array $row) use ($assigned) {
+            if ($row['cents'] < 0 && in_array($row['state'], ['open', 'possible'], true)) {
+                $row['docs'] = array_values(array_filter($row['docs'], fn ($d) => ! isset($assigned[$d['key']])));
+                $row['why'] = match (count($row['docs'])) {
+                    0 => 'Kein passender Beleg',1 => 'Ein passender Betrag',default => count($row['docs']).' mögliche Belege'
+                };
+            }
+
+            return $row;
         });
         $history = DB::table('br_imports')->where('account_id', $a)->orderByDesc('id')->limit(10)->get(['id', 'source', 'actor', 'created_at', 'added', 'skipped', 'digest']);
         $rights = [];
@@ -99,9 +117,9 @@ final class BankController
         }
 
         $rights['qonto'] = $rights['import'] && $a && Qonto::settings($companyId, $a) !== null;
-        $rights['ai'] = $rights['ai'] && $this->receipts->available();
+        $rights['ai'] = $rights['ai'] && $this->receipts->available($companyId);
 
-        return $this->reply(compact('accounts', 'a', 'rows', 'history', 'choices', 'total', 'page', 'counts', 'rights', 'companyId'));
+        return $this->reply(compact('accounts', 'reviewCount', 'a', 'rows', 'history', 'choices', 'total', 'page', 'counts', 'rights', 'companyId'));
     }
 
     public function preview(Request $r, int $companyId, int $account)
@@ -250,6 +268,28 @@ final class BankController
         });
     }
 
+    private function assigned(array $docs): array
+    {
+        $assigned = [];
+        foreach (array_chunk(array_unique(array_column($docs, 'key')), 400) as $keys) {
+            foreach (DB::table('br_entries')->whereIn('document', $keys)->pluck('document') as $key) {
+                $assigned[$key] = true;
+            }
+        }
+
+        return $assigned;
+    }
+
+    public function receipt(Request $r, int $companyId, int $account, int $entry, string $document)
+    {
+        $this->access($r, $companyId);
+        abort_unless($this->accounts($companyId)->where('id', $account)->exists(), 404);
+        $row = DB::table('br_entries')->where(['account_id' => $account, 'id' => $entry])->whereIn('state', ['linked', 'open', 'possible'])->first();
+        abort_unless($row && $row->cents < 0 && (! $row->document || $row->document === $document), 404);
+
+        return $this->receipts->download($companyId, json_decode(Crypt::decryptString($row->details), true), $document);
+    }
+
     public function ai(Request $r, int $companyId, int $account, int $entry)
     {
         $this->access($r, $companyId, 'ai');
@@ -258,7 +298,12 @@ final class BankController
         abort_unless($row && $row->cents < 0, 404);
         $b = json_decode(Crypt::decryptString($row->details), true);
 
-        return $this->reply(['suggestion' => $this->receipts->rank($companyId, $b, $this->receipts->candidates($companyId, $b))]);
+        $docs = $this->receipts->candidates($companyId, $b);
+        $assigned = $this->assigned($docs);
+        $docs = array_values(array_filter($docs, fn ($d) => ! isset($assigned[$d['key']])));
+        abort_if(count($docs) < 2 || ! empty($docs[0]['truncated']), 409, 'Trefferliste geändert.');
+
+        return $this->reply(['suggestion' => $this->receipts->rank($companyId, $b, $docs)]);
     }
 
     public function decide(Request $r, int $companyId, int $account, int $entry)

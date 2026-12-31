@@ -6,8 +6,7 @@ use App\Domains\Money\Models\Currency;
 use App\Domains\Purchases\Models\Bill;
 use App\Domains\Purchases\Models\Expense;
 use Illuminate\Support\Facades\Gate;
-use Modules\AiAssistant\Application\AiTextGenerationService;
-use Nwidart\Modules\Facades\Module;
+use Illuminate\Support\Facades\Storage;
 
 final class Receipts
 {
@@ -106,7 +105,7 @@ final class Receipts
                 $dateValue = substr((string) $doc->getRawOriginal($date), 0, 10);
                 $exact = self::matches($number, $b['reference']);
                 $url = $bill ? '/api/v1/bills/'.$doc->id.'/attachments/'.$file->id : '/api/v1/expenses/'.$doc->id.'/show/receipt';
-                $result[] = ['key' => $key, 'date' => $dateValue, 'number' => $number, 'label' => mb_substr((string) $label, 0, 85), 'file' => $file->file_name, 'url' => $url, 'exact' => (bool) $exact];
+                $result[] = ['key' => $key, 'kind' => $kind, 'cents' => (int) $doc->getRawOriginal($bill ? 'total' : 'amount'), 'currency' => 'EUR', 'size' => (int) $file->size, 'mime' => $file->mime_type, 'date' => $dateValue, 'number' => $number, 'label' => mb_substr((string) $label, 0, 85), 'file' => $file->file_name, 'url' => $url, 'exact' => (bool) $exact];
             }
         }
 
@@ -127,9 +126,21 @@ final class Receipts
         return $result;
     }
 
-    public function available(): bool
+    public function download(int $company, array $bank, string $key)
     {
-        return Module::find('AiAssistant')?->isEnabled() && class_exists(AiTextGenerationService::class) && Gate::allows('use ai');
+        abort_unless(in_array($key, array_column($this->candidates($company, $bank), 'key'), true), 404);
+        [$kind,$record,$media] = explode('-', $key);
+        $model = $kind === 'bill' ? Bill::class : Expense::class;
+        $doc = $model::where('company_id', $company)->findOrFail($record);
+        Gate::authorize('view', $doc);
+        $file = $doc->media()->where('collection_name', $kind === 'bill' ? 'purchase_documents' : 'receipts')->findOrFail($media);
+
+        return Storage::disk($file->disk)->download($file->getPathRelativeToRoot(), $file->file_name, ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
+    }
+
+    public function available(int $company): bool
+    {
+        return app(ReceiptAdvisor::class)->available($company);
     }
 
     // Never send raw statements, filenames, account numbers or document contents to the model.
@@ -148,11 +159,11 @@ final class Receipts
 
     public function rank(int $company, array $b, array $docs): ?string
     {
-        abort_unless($this->available(), 422, 'KI-Assistent nicht verfügbar.');
+        abort_unless($this->available($company), 422, 'KI-Assistent nicht verfügbar.');
         abort_unless(count($docs) > 0 && count($docs) <= 20, 422, 'Für die KI-Prüfung werden 1 bis 20 Kandidaten benötigt.');
         $features = self::features($b, $docs);
         try {
-            $raw = app(AiTextGenerationService::class)->generate($company, 'Rank receipt candidates for a booked debit. Amount and currency already match. Prefer an exact reference, then distinctive word overlap and plausible date. If ambiguous or no lexical evidence, return 0. Output only the integer index.', json_encode($features, JSON_THROW_ON_ERROR));
+            $raw = app(ReceiptAdvisor::class)->choose($company, $features);
         } catch (\Throwable) {
             abort(503, 'KI-Prüfung nicht verfügbar. Manuelle Auswahl bleibt möglich.');
         }
@@ -169,6 +180,13 @@ final class Receipts
         $i = (int) $value - 1;
         if (! isset($features[$i]) || (! $features[$i]['same_reference'] && ! $features[$i]['shared_words'])) {
             return null;
+        }
+
+        $signal = fn ($item) => array_diff_key($item, ['index' => 1]);
+        foreach ($features as $j => $item) {
+            if ($i !== $j && $signal($item) === $signal($features[$i])) {
+                return null;
+            }
         }
 
         return $docs[$i]['key'];

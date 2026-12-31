@@ -1,6 +1,8 @@
 <?php
 
 use App\Domains\Accounts\Models\User;
+use App\Domains\Money\Models\Currency;
+use App\Domains\Purchases\Models\Expense;
 use App\Domains\Receivables\Models\Payment;
 use App\Domains\Sales\Models\Invoice;
 use App\Platform\Operations\Installation\Application\InstallationState;
@@ -53,4 +55,12 @@ foreach ($user->companies as $company) {
         BouncerFacade::allow($user)->to('bank-reconciliation:'.$ability);
     }
     BouncerFacade::refreshFor($user);
+}
+
+if (getenv('BR_HOST_BUILD')) {
+    $pdf = new Dompdf\Dompdf;
+    $pdf->loadHtml('<h1>Testbeleg EXP-910</h1><p>Demo Shop 12,34 EUR</p>');
+    $pdf->render();
+    $expense = Expense::factory()->create(['company_id' => $user->companies()->firstOrFail()->id, 'expense_number' => 'EXP-910', 'currency_id' => Currency::where('code', 'EUR')->value('id'), 'expense_date' => '2026-11-30', 'amount' => 1234, 'notes' => 'Demo Shop']);
+    $expense->addMediaFromString($pdf->output())->usingFileName('demo-shop.pdf')->toMediaCollection('receipts');
 }

@@ -20,7 +20,16 @@ Für Eingänge Rechnung auswählen und explizit bestätigen. Eine Zahlung je Ums
 
 Für Ausgänge sucht das Modul die erste vorhandene Datei je Ausgabe oder gebuchter Eingangsrechnung mit identischem EUR-Betrag, 180 Tage vor bis 14 Tage nach Buchung. Maximal 51 Datensätze je Typ werden untersucht. Eine eindeutige Referenz ab vier Zeichen und Buchungsrecht erlauben die Verknüpfung beim Import. Die Datei bleibt am Ursprungsbeleg. Spätere Änderungen oder Löschungen am Original werden nicht synchronisiert.
 
-KI-Vorschläge erfordern zusätzlich das aktive Modul AiAssistant, dessen Konfiguration und das Recht use ai. Erst der Klick übermittelt Datumsabstände, Referenztreffer und Wortstatistiken für 1–20 Kandidaten über den konfigurierten Anbieter. Kosten möglich. Keine OCR, keine automatische KI-Entscheidung. Die Auswahl vor dem Verknüpfen kontrollieren.
+KI-Vorschläge erfordern zusätzlich das aktive Modul AiAssistant, dessen Konfiguration und das Recht use ai. Bei aktiver Textgenerierung und vorhandenen Berechtigungen ist die Vorbereitung standardmäßig eingeschaltet. Ab dem Öffnen der Liste können Kosten beim konfigurierten Anbieter entstehen. Übermittelt werden nur Datumsabstände, Referenztreffer und Wortstatistiken für 2–20 Kandidaten. Der Schalter in der Umsatzansicht gilt lokal je Browser und Unternehmen. Keine OCR, keine automatische KI-Entscheidung. Die Auswahl vor dem Verknüpfen kontrollieren.
+
+## Belege prüfen
+
+„Belege prüfen“ öffnet den ersten offenen Ausgang im Seitenbereich. Die Zahl umfasst auch Ausgänge ohne passende Datei. Der normale Import verknüpft unverändert nur sichere Referenztreffer. Bereits verknüpfte Belege lassen sich über „Verknüpfte Belege“ durchsehen.
+
+- Die Liste lädt den KI-Vorschlag für den ersten geeigneten Fall. Beim Durchgehen der offenen Ausgänge werden der aktuelle und der direkt folgende Fall vorbereitet. Die Vorschläge werden während der Sitzung im Speicher wiederverwendet. Ohne passende Konfiguration, bei sehr vielen Treffern, Dubletten oder Ausfall bleibt die manuelle Wahl verfügbar.
+- Ein einziger verfügbarer Treffer zum selben Betrag wird bei einem offenen Ausgang direkt angezeigt. Mehrere Kandidaten benötigen eine Auswahl oder einen KI-Vorschlag. Die menschliche Wahl behält Vorrang. „Verknüpfen und weiter“ speichert nur die Beziehung zur Datei und öffnet den nächsten offenen Ausgang. „Überspringen“ lässt den Umsatz offen.
+- Betrag, Datum, Nummer, Lieferant oder Notiz kommen aus den vorhandenen InvoiceShelf-Datensätzen. Die Vorschau zeigt die erste Datei des gewählten Datensatzes. PDF, JPEG und PNG bis 12 MiB werden nach Typ- und Signaturprüfung angezeigt. Die PDF-Darstellung hängt vom Browser ab. Für andere Formate bleibt der Download. Die Datei wird nur für die aktive Auswahl abgerufen.
+- GET /{account}/entries/{entry}/receipts/{document} prüft Unternehmenszugriff, Umsatz und Belegzugehörigkeit erneut. GET mit filter=receipts liefert die offenen Ausgänge. filter=linked zeigt vorhandene Zuordnungen. Die KI entscheidet weder über Buchungen noch über Mahnungen.
 
 ## API
 

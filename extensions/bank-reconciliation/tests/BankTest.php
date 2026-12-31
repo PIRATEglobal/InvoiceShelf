@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Storage;
 use InvoiceShelf\Modules\Registry;
 use Laravel\Sanctum\Sanctum;
 use Modules\BankReconciliation\InvoiceIndex;
+use Modules\BankReconciliation\ReceiptAdvisor;
 use Modules\BankReconciliation\Receipts;
 use Modules\BankReconciliation\Statement;
 use Nwidart\Modules\Facades\Module;
@@ -107,6 +108,10 @@ test('outgoing receipt is linked once and can be detached without making a payme
     $data = $this->getJson($this->url.'?filter=out')->assertOk()->assertJsonPath('total', 2)->json();
     $row = collect($data['rows'])->firstWhere('state', 'linked');
     $decide = $url.'/entries/'.$row['id'];
+    expect($row['docs'][0]['cents'])->toBe(12345);
+    $this->getJson($decide.'/receipts/'.$row['document'])->assertOk()->assertDownload('hosting.pdf')->assertStreamedContent('%PDF-1.4 fixture');
+    $this->getJson($decide.'/receipts/expense-999-999')->assertNotFound();
+    $this->getJson($this->url.'?filter=receipts')->assertOk()->assertJsonPath('reviewCount', 1)->assertJsonPath('total', 1);
     $this->postJson($decide, ['action' => 'unlink', 'document' => 'stale'])->assertStatus(409);
     $this->postJson($decide, ['action' => 'unlink', 'document' => $row['document']])->assertOk();
     $this->postJson($decide, ['action' => 'book', 'invoice' => 1, 'revision' => 'test'])->assertStatus(422);
@@ -291,4 +296,55 @@ test('large invoice index retains boundaries, repeated mentions, special formats
             throw new RuntimeException('Reference mismatch');
         }
     }
+});
+test('receipt review ranks only unassigned files, exposes no raw data and requires confirmation', function () {
+    Storage::fake('local');
+    $currency = Currency::where('code', 'EUR')->value('id');
+    foreach (['Nordwind', 'Kopierraum'] as $i => $name) {
+        $expense = Expense::factory()->create(['company_id' => $this->company, 'expense_number' => 'EXP-'.(301 + $i), 'currency_id' => $currency, 'amount' => 4100, 'expense_date' => '2026-12-01', 'notes' => $name]);
+        $expense->addMediaFromString('%PDF-1.4 fixture')->usingFileName('private-'.$i.'.pdf')->toMediaCollection('receipts');
+    }
+    $user = User::findOrFail(1);
+    BouncerFacade::allow($user)->to('bank-reconciliation:ai');
+    BouncerFacade::refreshFor($user);
+    $fake = new class extends ReceiptAdvisor
+    {
+        public array $features = [];
+
+        public int $company = 0;
+
+        public function available(int $company): bool
+        {
+            return true;
+        }
+
+        public function choose(int $company, array $features): string
+        {
+            $this->features = $features;
+            $this->company = $company;
+            foreach ($features as $item) {
+                if ($item['shared_words'] > 0) {
+                    return (string) $item['index'];
+                }
+            }
+
+            return '0';
+        }
+    };
+    app()->instance(ReceiptAdvisor::class, $fake);
+    $account = $this->postJson($this->url.'/accounts', ['name' => 'Review'])->json('a');
+    $url = $this->url.'/'.$account;
+    $in = ['csv' => base64_encode("Datum;Betrag;Name;Verwendungszweck\n12.12.2026;-41,00;Nordwind;Testwort\n11.12.2026;-41,00;Beispiel;Zweck"), 'booked_eur' => true];
+    $p = $this->postJson($url.'/preview', $in)->assertOk()->json();
+    $this->postJson($url.'/import', $in + ['review' => $p['review']])->assertOk();
+    $rows = $this->getJson($this->url.'?filter=receipts')->assertOk()->assertJsonPath('rights.ai', true)->json('rows');
+    $target = $url.'/entries/'.$rows[0]['id'];
+    $key = collect($rows[0]['docs'])->firstWhere('label', 'Nordwind')['key'];
+    $this->postJson($target.'/ai', [])->assertOk()->assertJsonPath('suggestion', $key);
+    expect($fake->company)->toBe($this->company);
+    expect(json_encode($fake->features))->not->toContain('Nordwind', 'Kopierraum', 'Testwort', 'private', '4100');
+    expect(DB::table('br_entries')->whereNotNull('document')->count())->toBe(0);
+    $this->postJson($target, ['action' => 'link', 'document' => $key])->assertOk();
+    $this->getJson($this->url.'?filter=receipts')->assertJsonPath('total', 1)->assertJsonCount(1, 'rows.0.docs')->assertJsonPath('rows.0.docs.0.label', 'Kopierraum');
+    $this->getJson($this->url.'?filter=linked')->assertJsonPath('rows.0.docs.0.key', $key);
 });

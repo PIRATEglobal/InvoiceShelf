@@ -34,14 +34,19 @@
 </template></section>
 <template v-else-if="account">
 <nav aria-label="Umsatzansicht">
+<button v-if="data.reviewCount && data.rights.book" class="primary" @click="startReview()">Belege prüfen ({{data.reviewCount}})</button>
+<button v-if="data.counts.linked" :aria-pressed="filter==='linked'" @click="startReview('linked')">Verknüpfte Belege ({{data.counts.linked}})</button>
 <button :aria-pressed="filter==='all'" @click="change()">Alle Umsätze</button>
 <button :aria-pressed="filter==='open'" @click="change('open')">Zu prüfen ({{pending}})</button>
 <select aria-label="Weitere Filter" :value="tabs[filter]?filter:''" @change="change($event.target.value||'all')"><option value="">Weitere Filter</option><option v-for="(label,key) in tabs" :value="key">{{label}}</option></select>
 <small class="stamp" v-if="data.history.length">Letzter Import · {{data.history[0].source.toUpperCase()}} · {{date(data.history[0].created_at.slice(0,10))}}</small>
 </nav>
-<section v-if="selected" class="panel decision" @keydown.esc.stop="closeDetails">
-<header><h2 ref="detailTitle" tabindex="-1">{{selected.payer||'Umsatz'}} · {{signed(selected)}}</h2><button @click="closeDetails">Schließen</button></header>
-<p><strong>{{stateLabels[selected.state]}}</strong> · {{accountName}} · {{date(selected.day)}} · Import #{{selected.batch}} · Zeile {{selected.line}}</p>
+<dialog v-if="selected" ref="drawer" aria-labelledby="review-title" class="decision" :class="{wide:doc}" @cancel.prevent="closeDetails" @keydown.esc.stop.prevent="closeDetails">
+<header class="drawer-head"><div><small>{{accountName}} · {{date(selected.day)}} · {{stateLabels[selected.state]}}</small><h2 id="review-title" ref="detailTitle" tabindex="-1">{{selected.payer||'Umsatz'}} · {{signed(selected)}}</h2></div><button @click="closeDetails">Schließen</button></header>
+<div class="review-body" ref="detailBody">
+<div class="review-fields" ref="fields">
+<p role="alert" v-if="error" class="warn">{{error}}</p><p v-if="notice" role="status" class="good">{{notice}}</p>
+<small>Verwendungszweck</small>
 <p>{{selected.reference||'Kein Verwendungszweck'}}</p>
 <p v-if="selected.state==='held'" class="warn">{{selected.why}} · Für diesen Umsatz ist kein Abgleich möglich. Prüfen Sie den Originalauszug.</p>
 <p v-if="!data.rights.book && ['possible','open'].includes(selected.state)">Für die Zuordnung benötigen Sie das Buchungsrecht.</p>
@@ -57,23 +62,68 @@
 <p v-if="choice">Offen nach Zuordnung: {{money(choice.due-selected.cents)}}</p>
 </template>
 <template v-if="selected.cents<0 && (canDecide || selected.document)">
-<label>Passende Belege · gleicher Betrag<select v-model="receipt" :disabled="!canDecide"><option :value="null">Beleg wählen</option><option v-for="d in selected.docs" :value="d.key">{{date(d.date)}} · {{d.number}} · {{d.label}} · {{d.file}}</option></select></label>
-<p v-if="selected.docs.some(d=>d.truncated)">Trefferliste gekürzt. Bitte Beleg vor Zuordnung prüfen.</p>
-<p v-if="!selected.docs.length">Kein passender Beleg mit Datei gefunden.</p>
-<div class="bar"><button v-if="doc" @click="download">Beleg herunterladen</button><button v-if="selected.document && data.rights.book" @click="decide('unlink')">Zuordnung lösen</button>
-<button v-if="selected.state==='open' && data.rights.ai && selected.docs.length && selected.docs.length<=20" @click="match">KI-Vorschlag anfordern</button></div>
-<small v-if="data.rights.ai && selected.state==='open'">Die KI erhält nur Vergleichswerte. Je nach KI-Tarif können Kosten entstehen.</small>
-<p v-if="aiDone">{{ai?'KI-Vorschlag: '+selected.docs.find(d=>d.key===ai)?.number+' · Bitte prüfen.':'Kein eindeutiger KI-Vorschlag.'}}</p>
+<div class="rank" aria-live="polite">
+<span v-if="aiBusy && !touched">KI vergleicht Belege …</span>
+<span v-else-if="aiError">{{aiError}}</span>
+<span v-else-if="aiDone && !ai">Keine eindeutige KI-Empfehlung.</span>
+<span v-else-if="selected.document">{{doc?'Bereits verknüpft':'Datei nicht verfügbar oder kein Zugriff.'}}</span>
+<span v-else-if="reviewDocs.length===1 && doc">Ein Beleg mit gleichem Betrag</span>
+<span v-else-if="reviewDocs.length">{{ai===receipt && ai?'KI-Vorschlag prüfen':'Beleg auswählen'}} · {{reviewDocs.length}} Treffer</span>
+<span v-else>Kein verfügbarer Beleg mit diesem Betrag. Prüfen Sie die Ausgaben oder gehen Sie weiter.</span>
+</div>
+<small v-if="selected.docs.some(d=>d.truncated)">Trefferliste gekürzt. Bitte Auswahl prüfen.</small>
+<div v-if="canDecide && (reviewDocs.length>1 || !doc)" class="candidates">
+<button v-for="d in reviewDocs" :key="d.key" :aria-pressed="receipt===d.key" @click="pick(d.key)"><strong>{{d.number||d.file}}</strong> · {{date(d.date)}}<span class="recommend" v-if="ai===d.key">KI-Vorschlag</span><small>{{d.label||d.file}}</small></button>
+</div>
+<template v-if="doc">
+<dl class="comparison">
+<div><dt>Beleg</dt><dd>{{doc.number||doc.file}}</dd></div>
+<div><dt>Belegbetrag</dt><dd>{{money(doc.cents,doc.currency)}} <span v-if="doc.cents===-selected.cents" class="credit">✓ identisch</span></dd></div>
+<div><dt>Belegdatum</dt><dd>{{date(doc.date)}}<small>{{dayDifference===0?'Gleicher Tag':Math.abs(dayDifference)+' '+(Math.abs(dayDifference)===1?'Tag':'Tage')+(dayDifference>0?' vor Buchung':' nach Buchung')}}</small></dd></div>
+<div v-if="doc.label"><dt>{{doc.kind==='bill'?'Lieferant':'Notiz'}}</dt><dd>{{doc.label}}<small class="credit" v-if="supplierMatches">✓ Wie im Umsatz</small></dd></div>
+<div><dt>Referenz</dt><dd>{{doc.exact?'Im Verwendungszweck gefunden':'Nicht im Verwendungszweck'}}</dd></div>
+</dl>
+<small>Angaben aus {{doc.kind==='bill'?'der Eingangsrechnung':'der Ausgabe'}} in InvoiceShelf.</small>
 </template>
-<div class="bar" v-if="canDecide"><input v-model="reason" :placeholder="selected.state==='possible'?'Begründung erforderlich':'Grund für Ausschluss'" aria-label="Begründung" maxlength="240"><button :disabled="!reason.trim()" @click="decide('ignore')">Vom Abgleich ausschließen</button>
-<button class="primary" v-if="selected.cents>0" :disabled="!choice||!distinctOk" @click="decide('book')">Zahlung buchen</button>
-<button class="primary" v-else :disabled="!doc||!distinctOk" @click="decide('link')">Beleg verknüpfen</button></div>
+<button v-if="selected.document && data.rights.book && doc" @click="decide('unlink')">Zuordnung lösen</button>
+</template>
 <a v-if="selected.invoice_id" :href="'/admin/invoices/'+selected.invoice_id+'/view'">Rechnung ansehen · Zahlung #{{selected.payment_id}}</a>
+<label v-if="canDecide && selected.state==='possible'">Begründung <input v-model="reason" maxlength="240" required></label>
+<details class="meta"><summary>Weitere Angaben{{canDecide?' und Ausschluss':''}}</summary>
+<p>Import #{{selected.batch}} · Zeile {{selected.line}}</p>
+<p v-if="selected.bank_id">Bank-ID {{selected.bank_id}}</p>
+<template v-if="canDecide">
+<label v-if="selected.state!=='possible'">Grund für Ausschluss <input v-model="reason" maxlength="240"></label>
+<button :disabled="!reason.trim()" @click="decide('ignore')">Vom Abgleich ausschließen</button>
+</template></details>
+</div>
+<section class="original" v-if="doc">
+<div class="bar"><strong>{{doc.file}}</strong>
+<button v-if="asset && assetType!=='application/pdf'" @click="zoom=!zoom">{{zoom?'Einpassen':'Vergrößern'}}</button>
+<button @click="download">Download</button></div>
+<div class="paper" :class="{zoom}">
+<p v-if="reading" role="status">Original wird geladen …</p>
+<p v-else-if="previewError" role="alert">{{previewError}}</p>
+<iframe v-else-if="asset && assetType==='application/pdf'" :key="asset" title="Originalbeleg" referrerpolicy="no-referrer" :src="asset+'#view=FitH'"></iframe>
+<img v-else-if="asset" :key="asset" :src="asset" :alt="'Originalbeleg '+doc.file" @error="previewError='Bild nicht lesbar. Bitte herunterladen.'">
+</div>
 </section>
+</div>
+<footer class="bar actions">
+<small>{{(page-1)*50+position+1}} / {{data.total}}</small>
+<button v-if="position>0 || page>1" @click="step(-1)">Zurück</button>
+<button v-if="(page-1)*50+position+1<data.total" @click="step(1)">{{queue?'Überspringen':'Weiter'}}</button>
+<template v-if="canDecide">
+<button class="primary" v-if="selected.cents>0" :disabled="!choice||!distinctOk" @click="decide('book')">Zahlung buchen</button>
+<button class="primary" v-else-if="reviewDocs.length" :disabled="!doc||!distinctOk" @click="decide('link')">{{queue && data.total>1?'Verknüpfen und weiter':'Beleg verknüpfen'}}</button>
+</template>
+</footer></dialog>
 <div class="scroll panel"><table><thead><tr><th>Datum</th><th>Partner und Verwendungszweck</th><th>Betrag</th><th>Zuordnung</th><th></th></tr></thead><tbody>
 <tr v-for="r in data.rows" :key="r.id" :class="{active:selected?.id===r.id}"><td>{{date(r.day)}}</td><td><strong>{{r.payer||'–'}}</strong><small>{{r.reference}}</small></td><td :class="{credit:r.cents>0}">{{signed(r)}}</td><td><span :class="r.state">{{stateLabels[r.state]}}</span><small v-if="['held','open'].includes(r.state)">{{r.why}}</small></td><td><button :data-entry="r.id" :aria-label="(data.rights.book && ['possible','open'].includes(r.state)?'Prüfen':'Details')+' · '+(r.payer||date(r.day))+' · '+signed(r)" @click="select(r)">{{data.rights.book && ['possible','open'].includes(r.state)?'Prüfen':'Details'}}</button></td></tr>
 </tbody></table><p v-if="!data.rows.length"><template v-if="filter!=='all'">{{filter==='open'?'Alle Umsätze sind geprüft oder gesperrt.':'Keine Umsätze für diesen Filter.'}} <button @click="change()">Alle anzeigen</button></template><template v-else>Noch keine Umsätze für {{accountName}}. {{data.rights.import?'Importieren Sie eine CSV-Datei oder einen CAMT.053-Kontoauszug (.xml).':'Die Liste wird nach dem ersten Import gefüllt.'}}</template></p></div>
 <header><small>{{data.total}} Umsätze · Seite {{page}} von {{Math.max(1,Math.ceil(data.total/50))}}</small><div class="bar" v-if="data.total>50"><button :disabled="page===1" @click="change(filter,page-1)">Zurück</button>{{page}}<button :disabled="page*50>=data.total" @click="change(filter,page+1)">Weiter</button></div></header>
+<p v-if="queue"><strong>Offene Ausgänge</strong> · Überspringen lässt den Umsatz offen.</p>
 <details v-if="data.history.length"><summary>Importverlauf</summary><p v-for="run in data.history">#{{run.id}} · {{run.created_at}} · {{run.source.toUpperCase()}} · {{run.added}} neu · {{run.skipped}} übersprungen</p></details>
+<label class="ai-setting" v-if="data.rights.ai && data.rights.book"><input type="checkbox" v-model="autoAi" @change="toggleAi"> KI-Vorschläge automatisch vorbereiten <small>Nur Vergleichswerte, keine Dateien. Es können Anbieterkosten entstehen.</small></label>
 </template></fieldset>
 </main>

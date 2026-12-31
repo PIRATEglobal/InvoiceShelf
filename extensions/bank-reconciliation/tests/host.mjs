@@ -65,7 +65,7 @@ try {
     browser = await engine.launch()
     const page = await browser.newPage()
     page.setDefaultTimeout(12000)
-    await page.route('**/*', (route) =>
+    await page.route(/^https?:/, (route) =>
       new URL(route.request().url()).origin === origin
         ? route.continue()
         : route.abort(),
@@ -160,6 +160,19 @@ try {
       await page.setViewportSize({ width, height: 820 })
       await root.locator('[data-entry]').first().click()
       await root.locator('.decision h2').waitFor()
+      await root.locator('iframe[title="Originalbeleg"]').waitFor()
+      assert(
+        await root
+          .locator('dialog')
+          .evaluate((e) => e.scrollWidth <= e.clientWidth + 1),
+      )
+      assert(
+        await root
+          .locator('iframe')
+          .evaluate(async (el) =>
+            (await (await fetch(el.src)).text()).startsWith('%PDF-'),
+          ),
+      )
       assert(
         await page.evaluate(
           () =>
@@ -168,22 +181,25 @@ try {
       )
       assert(await root.evaluate((e) => e.scrollWidth <= e.clientWidth + 1))
       await page.keyboard.press('Escape')
-      assert(await page.evaluate(() => !!document.activeElement.dataset.entry))
+      await root.locator('dialog').waitFor({ state: 'detached' })
+      await page.waitForFunction(() => !!document.activeElement.dataset.entry)
+      assert.equal(
+        await root.locator('[data-entry]').first().getAttribute('data-entry'),
+        await page.evaluate(() => document.activeElement.dataset.entry),
+      )
     }
     console.log(
       engine.name(),
       'host session, CSV, reload, keyboard and widths passed',
     )
     if (engine === webkit) {
-      await root
-        .locator('input[type=file]')
-        .setInputFiles({
-          name: 'second.csv',
-          mimeType: 'text/csv',
-          buffer: Buffer.from(
-            'Datum;Betrag;Währung;Status;ID\n02.12.2026;9,99;EUR;gebucht;id2',
-          ),
-        })
+      await root.locator('input[type=file]').setInputFiles({
+        name: 'second.csv',
+        mimeType: 'text/csv',
+        buffer: Buffer.from(
+          'Datum;Betrag;Währung;Status;ID\n02.12.2026;9,99;EUR;gebucht;id2',
+        ),
+      })
       await root.getByText('Import bestätigen').waitFor()
       execFileSync('php', [
         new URL('roles.php', import.meta.url).pathname,
