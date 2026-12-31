@@ -57,3 +57,4 @@ $expected = trim($fs->get(__DIR__.'/security/e-invoicing/bundle.sha256'));
 if (! hash_equals($expected, bundleFingerprint($einvoice.'/bundle'))) {
     throw new RuntimeException('Unexpected E-Invoicing dependencies. Review the SDK output before updating the checksum.');
 }
+verifiedInvoicePackage($einvoice);

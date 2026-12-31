@@ -24,6 +24,10 @@ $manifest = json_decode(file_get_contents($source.'/module.json'), true, 512, JS
 if (($manifest['name'] ?? null) !== $name || ! is_dir($source.'/app') || ! is_file($source.'/composer.json')) {
     throw new RuntimeException('Incomplete module or mismatched name.');
 }
+if ($name === 'EInvoicing') {
+    require_once __DIR__.'/bundle-fingerprint.php';
+    verifiedInvoicePackage($source);
+}
 if (($manifest['dependency_policy'] ?? '') === 'bundled') {
     require dirname(__DIR__).'/vendor/autoload.php';
     PackageValidator::validate($source);

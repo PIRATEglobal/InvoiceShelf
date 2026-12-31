@@ -3,17 +3,20 @@
 | ID | Stand | Priorität und Aufgabe |
 |---|---|---|
 | A01 | Erledigt | P0 Lokaler Test aller vier Module mit Produktionsabhängigkeiten und Hybrid-PDF |
-| A02 | Teilweise | P0 Erstabnahme für 109c5eb ausgewertet. Freigabe zur Bearbeitung im Editor. Keine Gesamtfreigabe. Wiederholung nach A09 und A11. |
+| A02 | Teilweise | P0 Drei Modulpfade und Seitenumbruch laut Folgeabnahme bestätigt. Die Freigabe des Fork-Builds für E-Invoicing bleibt offen. |
 | A03 | Erledigt | P0 Sicherheits- und Kompatibilitätsprüfung für jeden Merge |
 | A04 | Erledigt | P1 Tägliche Release- und Sicherheitsüberwachung |
 | A05 | Erledigt | P1 Versionsregister |
 | A06 | Erledigt | P1 Rückkehrpfad zu offiziellen Modulen |
 | A07 | Erledigt | P0 Fußzeile bei zwei Positionen für Pur, Klar und Edition auf Seite eins halten. Gotenberg 8.34 und echte PDF-Textextraktion in tests/einvoice.php. |
 | A08 | Erledigt | P0 Mehrseitige Tabelle mit 85 zusätzlichen Zeilen ohne verlorene oder doppelte Zeilen und genau einer IBAN je Seite geprüft. |
-| A09 | Ausstehend | P0 Betreiber prüft nach Bereitstellung von TemplateRuntime 0.0.4 erneut Kurz- und Langbeleg, echte Firmendaten, Logo und Archivschutz mit isolierten Testdaten. |
+| A09 | Erledigt | P0 Der Betreiber bestätigt den korrigierten Rechnungsumbruch. Die Gotenberg-Regressionen bleiben verpflichtend. |
 | A10 | Erledigt | P0 Schreibfreie Prüfung aller Modulpfade einschließlich Versionsgleichstand, veralteter Pakete und Fingerabdruck des E-Invoicing-Bundles. |
-| A11 | Ausstehend | P0 Betreiber klärt persistente Kopien für Banking und E-Invoicing. Wechsel mit Rückweg und vollständiger erneuter Abnahme. EI-05 separat beachten. |
-| A12 | Ausstehend | P1 Optionale KI braucht AiAssistant, Unternehmenskonfiguration und Berechtigungen. Keine Aktivierung oder Anbieteranfrage im Fork-Test. Siehe Banking B19. |
+| A11 | Teilweise | P0 Banking, Editor und Runtime werden laut Betreiber über den Fork aktualisiert. Der Nachweis für das identische E-Invoicing-Paket steht aus. |
+| A12 | Betriebsgrenze | P1 AiAssistant bewusst ausgeschlossen. Kein Anbieter und keine Textgenerierung erforderlich. Regelbasierter Abgleich bleibt verfügbar. |
+| A13 | Erledigt | EI-05 Herkunft, doppelte Reproduktion, SDK, Composer, OSV und Schematron. [Prüfnachweis](EI-05.md) |
+| A14 | Erledigt | EI-05 Paketvergleich in Build, Verknüpfung und Dateiaudit. Negative Tests gegen falsche Pfade, geänderte und zusätzliche Dateien. |
+| A15 | Erledigt | EI-05 Zustimmung zur isolierten Betreiberabnahme für den [geprüften Fingerabdruck](EI-05.md) erteilt. A11 und Produktionsfreigabe bleiben offen. |
 
 ## Erste Betreiberabnahme
 

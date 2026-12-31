@@ -15,7 +15,7 @@ class AssuranceTests(unittest.TestCase):
                 dict(tag_name=pins['release'], draft=False, prerelease=True),
                 dict(tag_name=pins['stable'], draft=False, prerelease=False)],
             a.GH + 'InvoiceShelf/commits/3.x': dict(sha=pins['branch']),
-            a.GH + 'module-e-invoicing/commits/HEAD': dict(sha=pins['einvoice']),
+            a.GH + 'module-e-invoicing/commits/HEAD': dict(sha=pins['einvoice'], commit=dict(verification=dict(verified=True))),
             a.MARKET: dict(module=dict(release=self.release)),
         }
 
@@ -53,6 +53,11 @@ class AssuranceTests(unittest.TestCase):
 
     def test_divergent_source(self):
         self.release['source_commit'] = 'a' * 40
+        with self.assertRaises(ValueError):
+            self.check_remote()
+
+    def test_unverified_source(self):
+        self.pages[a.GH + 'module-e-invoicing/commits/HEAD']['commit']['verification']['verified'] = False
         with self.assertRaises(ValueError):
             self.check_remote()
 

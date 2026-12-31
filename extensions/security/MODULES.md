@@ -26,10 +26,12 @@ Nach einem freigegebenen Update den tatsächlich laufenden Commit und die vier M
 
 Nur anonymisierte Ergebnisse mit Zeitpunkt, Commit, Modul, Version, Test und Befund ablegen. Keine Rechnungen oder Zugangsdaten ins Repo übernehmen. A02 bleibt bis zum Nachweis offen.
 
+Siehe [EI-05](EI-05.md) für die genaue Paketidentität und die verbleibenden Freigabeschritte.
+
 ## Rückkehr zum signierten E-Invoicing
 
 1. Bei neuem Herstellerpaket oder geändertem Hash zuerst Rückrufstatus, Kompatibilität, Versionsfolge und Sicherheitsmeldungen prüfen. Ein Marketplace-Hash oder die gleiche Versionsnummer ersetzt die Signaturprüfung nicht.
 2. Auf einer isolierten Kopie über den offiziellen Marketplace-Installer Signatur mit den eingebauten Schlüsseln, Paketgröße und Hash prüfen. Keine neuen Vertrauensschlüssel und kein Überschreiben des Fork-Links. Datenmigration und Rückweg mit einem getrennten Testbestand prüfen.
 3. Offizielles Paket und Fork an denselben synthetischen Rechnungen vergleichen. XML-Felder, Steuern, Reverse Charge, Anhänge, PDF/A-3 und unveränderte Archive prüfen. Vorhandene Unternehmensschalter und Zugriffe müssen erhalten bleiben.
-4. Erst bei erfülltem EI-05 mit einem eigenen PR den lokalen E-Invoicing-Build, Link und Katalogeintrag herausnehmen, Bezugsquelle im Register und Prüfpfad umstellen. Den Betreiberwechsel von persistentem Link zum geprüften Original separat koordinieren. Keine Deinstallation mit Datenbereinigung. Bei inkompatiblen Migrationen vor dem Wechsel stoppen.
+4. Nach isolierter Prüfung des signierten Ersatzes mit einem eigenen PR den lokalen E-Invoicing-Build, Link und Katalogeintrag herausnehmen, Bezugsquelle im Register und Prüfpfad umstellen. Den Betreiberwechsel von persistentem Link zum geprüften Original separat koordinieren. Keine Deinstallation mit Datenbereinigung. Bei inkompatiblen Migrationen vor dem Wechsel stoppen.
 5. Bei Rückfall das zuletzt geprüfte Paket nur mit kompatiblem Schema verwenden. Bei Zweifeln Ausgabe sperren und Betreiber entscheiden lassen. Banking, Editor und Runtime bleiben unabhängige Fork-Pakete. Bei einem künftigen offiziellen Ersatz gilt derselbe Prüfpfad pro Modul einschließlich eigener Daten und Rechte.
