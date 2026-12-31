@@ -1,0 +1,18 @@
+{
+  "host": "3.0.0-alpha.19",
+  "api": "1.6.0",
+  "upstream": {
+    "branch": "cc1701f1ccab01badc192f031a44e20df5d31320",
+    "release": "3.0.0-alpha.18",
+    "stable": "2.4.9",
+    "einvoice": "bbd2af1958fe7916ed677e61b211c1f7624a3835",
+    "marketplace": "0.1.1",
+    "artifact": "a02138eeb4d5672967756945f6aa72fbcadf42de4cdf5f031f51d58788e8a24f"
+  },
+  "modules": {
+    "BankReconciliation": ["bank-reconciliation", "0.1.0", "fork"],
+    "TemplateRuntime": ["template-editor/runtime", "0.0.3", "fork"],
+    "TemplateEditor": ["template-editor", "0.0.3", "fork"],
+    "EInvoicing": ["e-invoicing", "0.1.1", "unsigned-rebuild"]
+  }
+}
